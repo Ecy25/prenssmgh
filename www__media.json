@@ -1,0 +1,39 @@
+{
+ "push": false,
+ "site": {
+  "name": "Aslı",
+  "msg": "Sen benim en güzel şarkım, en tatlı hikâyem, kalbimin prensesisin.\nHer günüm seninle bir masal gibi. 💕",
+  "start": "",
+  "notes": [
+   "Gülüşün dünyamı aydınlatıyor.",
+   "İyi ki varsın, iyi ki benimsin.",
+   "Seni her gün bir öncekinden daha çok seviyorum."
+  ],
+  "fals": [
+   "Engincan seni çok seviyor ama haberin yok sanırım bu vesile ile haberin olur,,,,",
+   "Bugün günlerden sen ve ben mi hayır tabiki bugün günlerden Aslım sen,,,",
+   "Hala burdamisin nee seni seviyor ißte ne dememi bekliyorsun.✓,,,,",
+   "Bugün hep seni düşünüyor sanırım sana çok aşık olmalı seni üzmek istemiyor ama beceremiyor bunu,,,,",
+   "Ondan sakın şüphe etme yanılırsín valla bak seni çok seviyor,,,,",
+   "💓 NOT 💓 benim adım Engincan ve ben seni alicam Aslı hanım 👀"
+  ],
+  "users": [
+   "ecy2525",
+   "asli"
+  ]
+ },
+ "songs": [
+  {
+   "t": "Şarkımız",
+   "src": "media/song1.mp3",
+   "k": "audio"
+  }
+ ],
+ "photos": [
+  {
+   "src": "media/photo1.jpg",
+   "cap": "",
+   "date": ""
+  }
+ ]
+}

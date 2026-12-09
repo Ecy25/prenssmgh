@@ -1,0 +1,6 @@
+{
+  "appId": "com.prensesimm.app",
+  "appName": "Prensesimm",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

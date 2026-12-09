@@ -1,0 +1,24 @@
+# Prensesimm – Android uygulaması
+
+## 1) Firebase (bir kerelik, ücretsiz)
+1. https://console.firebase.google.com → **Proje ekle**.
+2. Projede **Android uygulaması ekle**, paket adı: `com.prensesimm.app`. İndirilen **google-services.json** dosyasını sakla.
+3. **Build → Authentication → Başlayın → Anonim** girişi etkinleştir.
+4. **Build → Firestore Database → Veritabanı oluştur** (production modu, konum fark etmez).
+5. Firestore → **Kurallar** sekmesine bu depodaki `firestore.rules` içeriğini yapıştırıp **Yayınla**.
+
+## 2) GitHub
+1. github.com'da yeni (tercihen **Private**) bir depo aç.
+2. Bu klasörün **tüm içeriğini** (+ `google-services.json` dosyasını ana klasöre) depoya yükle (Add file → Upload files). `.github` klasörü de yüklenmeli.
+3. Depoda **Actions** sekmesi → **APK Derle** çalışır (~5-8 dk). Bitince çalıştırmanın altındaki **Prensesimm-APK** dosyasını indir, zip'ten `app-debug.apk` çıkar.
+4. APK'yı telefona at, "bilinmeyen kaynaklardan kur" izni ver, kur. İki telefona da kur.
+
+## Şarkı / fotoğraf eklemek
+- Şarkı: dosyayı `www/media/` içine koy, `www/media.json` → `songs` listesine `{ "t": "Ad", "src": "media/dosya.mp3", "k": "audio" }` ekle. GitHub'a yükleyince APK yeniden derlenir.
+- Fotoğraf, fal, notlar, kullanıcı adları: uygulamada `ecy2525` ile girince alttaki ♛ butonundan.
+
+## Kapalıyken bildirim (isteğe bağlı)
+Uygulama arka plandayken bildirim zaten gelir. Tamamen kapalıyken gelmesi için Firebase **Blaze** planı + `functions` klasörünün yayınlanması gerekir (`firebase deploy --only functions`), sonra `www/media.json` içinde `"push": true` yap.
+
+## Not
+Giriş yalnızca kullanıcı adıyla; Firebase kuralları "giriş yapmış herkes" içindir. Uygulamayı herkese dağıtma.
