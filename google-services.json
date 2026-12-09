@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "566713598809",
+    "project_id": "aslimsxc",
+    "storage_bucket": "aslimsxc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:566713598809:android:06722ddd118e305ca68248",
+        "android_client_info": {
+          "package_name": "com.prensesimm.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFIKd7HSqBQiP-9vXfrbxYBhRgjBjQzJ0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
