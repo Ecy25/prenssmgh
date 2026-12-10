@@ -13,9 +13,12 @@
 3. Depoda **Actions** sekmesi → **APK Derle** çalışır (~5-8 dk). Bitince çalıştırmanın altındaki **Prensesimm-APK** dosyasını indir, zip'ten `app-debug.apk` çıkar.
 4. APK'yı telefona at, "bilinmeyen kaynaklardan kur" izni ver, kur. İki telefona da kur.
 
-## Şarkı / fotoğraf eklemek
-- Şarkı: dosyayı `www/media/` içine koy, `www/media.json` → `songs` listesine `{ "t": "Ad", "src": "media/dosya.mp3", "k": "audio" }` ekle. GitHub'a yükleyince APK yeniden derlenir.
-- Fotoğraf, fal, notlar, kullanıcı adları: uygulamada `ecy2525` ile girince alttaki ♛ butonundan.
+## Şarkı / fotoğraf eklemek (artık uygulamadan)
+`ecy2525` ile girince alttaki ♛ butonu → **Yönetim**:
+- **Şarkılar** sekmesi: ses dosyası seç (en fazla 10 MB) veya mp3 linki yapıştır. APK'yı yeniden derlemek gerekmez, iki telefona da anında düşer. Şarkı adını listeden değiştirebilir, 🗑 ile silebilirsin.
+- **Fotoğraflar** sekmesi: birden fazla fotoğraf seç; altyazı ve tarih düzenlenebilir.
+- Uygulama içine gömülü şarkı (`www/media/song1.mp3`) olduğu gibi çalışır.
+- Çalışmazsa ⚙️ Ayarlar'daki "Sunucuya bağlı" satırı sebebi yazar (ör. Anonim giriş kapalı, kurallar yayınlanmamış).
 
 ## Kapalıyken bildirim (isteğe bağlı)
 Uygulama arka plandayken bildirim zaten gelir. Tamamen kapalıyken gelmesi için Firebase **Blaze** planı + `functions` klasörünün yayınlanması gerekir (`firebase deploy --only functions`), sonra `www/media.json` içinde `"push": true` yap.

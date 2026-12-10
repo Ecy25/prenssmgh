@@ -8,5 +8,5 @@ async function send(from, title, body) {
   if (tokens.length)
     await admin.messaging().sendEachForMulticast({ tokens, notification: { title, body }, android: { priority: "high" } });
 }
-exports.onMsg = onDocumentCreated("msgs/{id}", e => { const d = e.data.data(); return send(d.from, "💌 " + d.from, d.text); });
+exports.onMsg = onDocumentCreated("msgs/{id}", e => { const d = e.data.data(); return send(d.from, "💌 " + d.from, d.text || "📷 Fotoğraf"); });
 exports.onAnn = onDocumentCreated("ann/{id}", e => { const d = e.data.data(); return send(d.from, "📣 Duyuru", d.text); });

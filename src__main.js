@@ -2,74 +2,76 @@ import {Capacitor} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {PushNotifications} from "@capacitor/push-notifications";
 import {LocalNotifications} from "@capacitor/local-notifications";
-import {initializeApp} from "firebase/app";
+import {initializeApp,getApps,getApp} from "firebase/app";
 import {getAuth,signInAnonymously} from "firebase/auth";
-import {getFirestore,collection,doc,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,limit} from "firebase/firestore";
+import {getFirestore,initializeFirestore,persistentLocalCache,persistentSingleTabManager,enableNetwork,collection,doc,setDoc,addDoc,deleteDoc,updateDoc,deleteField,getDoc,onSnapshot,query,orderBy,limit} from "firebase/firestore";
 import FB from "./fbconfig.js";
 
 const $=s=>document.querySelector(s);
 const NATIVE=Capacitor.isNativePlatform();
-let CFG,S,R=[],M=[],A=[],P={},unread=0,me="",meName="",active=true,db=null,fbReady=false,dmOn=false,firstM=true,firstA=true,profOnce=false,D=null;
+let CFG,S,R=[],M=[],A=[],P={},ST={},UP=[],unread=0,me="",meName="",active=true,db=null,fbReady=false,fbBusy=false,fbErr="",synced=false,dmOn=false,firstM=true,firstA=true,profOnce=false,D=null;
 const IM=()=>CFG.photos.concat(R);
 const nu=t=>String(t).toLocaleLowerCase("tr").replace(/[ıİ]/g,"i").replace(/ş/g,"s").replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ö/g,"o").replace(/ç/g,"c").replace(/[^a-z0-9]/g,"");
 const fmt=t=>isFinite(t)?Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0"):"0:00";
-const show=id=>$(id).style.display="flex",hide=id=>$(id).style.display="none";
+const ovSync=()=>{const o=$("#dm").classList.contains("show")||$("#lb").style.display==="flex"||$("#set").style.display==="flex"||$("#panel").style.display==="flex";document.body.classList.toggle("ov",o)};
+const show=id=>{$(id).style.display="flex";ovSync()},hide=id=>{$(id).style.display="none";ovSync()};
 const isAdm=()=>me===nu("ecy2525");
 const nameOf=f=>f===nu("ecy2525")?"ecy2525":(S?S.name:f);
 const fdate=d=>new Date(d+"T00:00:00").toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric"});
+const tfmt=ts=>new Date(ts).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
+const dkey=ts=>{const d=new Date(ts);return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate()};
+const dlabel=ts=>{const d=new Date(ts);return dkey(ts)===dkey(Date.now())?"Bugün":dkey(ts)===dkey(Date.now()-864e5)?"Dün":d.toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric"})};
 const pref={n:1,s:1,v:1};try{Object.assign(pref,JSON.parse(localStorage.getItem("pr_pref")||"{}"))}catch(e){}
 const savePref=()=>{try{localStorage.setItem("pr_pref",JSON.stringify(pref))}catch(e){}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const kb=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.round(n/1024)+" KB";
+
+/* ---------- Firebase hata metni ---------- */
+function fbMsg(){if(fbReady)return"";const c=fbErr||"";
+ if(/operation-not-allowed|admin-restricted/.test(c))return"Firebase'de Anonim giriş kapalı: Authentication → Sign-in method → Anonymous'u etkinleştir.";
+ if(/network|unavailable/.test(c)||!navigator.onLine)return"İnternet bağlantısı yok. Bağlanınca otomatik denenecek.";
+ if(/api-key|invalid-api/.test(c))return"google-services.json hatalı (API anahtarı). Dosyayı yeniden yükleyip APK'yı tekrar derle.";
+ if(/permission|unauth/.test(c))return"Firestore kuralları yayınlanmamış olabilir (firestore.rules).";
+ return c?"Bağlantı hatası: "+c:"Bağlanıyor…"}
+function syncErr(e){const c=(e&&e.code)||"";if(/permission/.test(c)){$("#dmNote").textContent="Firestore kuralları yayınlanmamış (firestore.rules → Yayınla)."}}
 
 /* ---------- içerik ---------- */
-function render(){
- $("#name").textContent=S.name;$("#msg").textContent=S.msg;
+let gSig="",nSig="",cv=[];
+function renderGal(){const L=IM(),sig=L.map(m=>(m.id||m.src.slice(-24))+"|"+(m.cap||"")+"|"+(m.date||"")).join("~");if(sig===gSig)return;gSig=sig;
  const g=$("#gal");g.innerHTML="";
- IM().forEach((im,i)=>{const c=document.createElement("div");c.className="pol rv";c.style.setProperty("--r",((i*37)%7-3)+"deg");
-  const p=new Image();p.src=im.src;p.alt=im.cap||"Anımız";p.loading="lazy";
+ L.forEach((im,i)=>{const c=document.createElement("div");c.className="pol rv";c.style.setProperty("--r",((i*37)%7-3)+"deg");
+  const p=new Image();p.decoding="async";p.loading="lazy";p.src=im.th||im.src;p.alt=im.cap||"Anımız";
   const sh=document.createElement("div");sh.className="sh";
   const t=document.createElement("b");t.textContent=im.cap||"";const d=document.createElement("small");d.textContent=im.date?fdate(im.date):"";
   c.append(p,sh,t,d);c.onclick=()=>openLb(i);g.appendChild(c)});
- $("#galE").textContent=IM().length?"":"Henüz fotoğraf yok… yakında burası anılarla dolacak 💗";
- const n=$("#notes");n.innerHTML="";(S.notes||[]).forEach(t=>{const d=document.createElement("div");d.className="note rv";d.textContent=t;n.appendChild(d)});
- tick();reveal();
-}
-function tick(){const c=$("#cnt"),l=$("#cntl");if(!S||!S.start){c.innerHTML="";l.textContent="";return}
+ $("#galE").textContent=L.length?"":"Henüz fotoğraf yok… yakında burası anılarla dolacak 💗";reveal()}
+function renderTop(){$("#name").textContent=S.name;$("#msg").textContent=S.msg;
+ const ns=JSON.stringify(S.notes||[]);if(ns!==nSig){nSig=ns;const n=$("#notes");n.innerHTML="";(S.notes||[]).forEach(t=>{const d=document.createElement("div");d.className="note rv";d.textContent=t;n.appendChild(d)});reveal()}
+ tick()}
+function render(){renderTop();renderGal()}
+function tick(){const c=$("#cnt"),l=$("#cntl");if(!S||!S.start){if(cv.length){c.innerHTML="";l.textContent="";cv=[]}return}
+ if(!cv.length){c.innerHTML="";["gün","saat","dakika","saniye"].forEach(x=>{const d=document.createElement("div"),b=document.createElement("b"),s=document.createElement("span");s.textContent=x;d.append(b,s);c.appendChild(d);cv.push(b)});l.textContent="Seninle geçen her an çok değerli 💖"}
  let ms=Date.now()-new Date(S.start+"T00:00:00");if(ms<0)ms=0;
- const d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60,s=Math.floor(ms/1e3)%60;
- c.innerHTML=[[d,"gün"],[h,"saat"],[m,"dakika"],[s,"saniye"]].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");l.textContent="Seninle geçen her an çok değerli 💖"}
-setInterval(tick,2000); // 1000ms -> 2000ms (Performans için yavaşlatıldı)
-function heart(){const e=document.createElement("div");e.className="h";e.textContent=["💖","💗","💕","🌸","✨"][Math.random()*5|0];e.style.left=Math.random()*100+"%";e.style.fontSize=12+Math.random()*24+"px";e.style.animationDuration=6+Math.random()*7+"s";$("#hearts").appendChild(e);setTimeout(()=>e.remove(),14000)}
-
-// Kalp animasyonunu yavaşlat ve arka planda durdur
-let heartTimer = setInterval(heart, 1200); 
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    clearInterval(heartTimer);
-  } else {
-    clearInterval(heartTimer);
-    heartTimer = setInterval(heart, 1200);
-  }
-});
-
+ [Math.floor(ms/864e5),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60,Math.floor(ms/1e3)%60].forEach((v,i)=>{if(cv[i].textContent!=v)cv[i].textContent=v})}
+setInterval(()=>{if(active&&!document.hidden)tick()},1000);
+let hc=0;
+function heart(force){if(!force&&(!active||document.hidden||hc>=10||document.body.classList.contains("ov")))return;hc++;
+ const e=document.createElement("div");e.className="h";e.textContent=["💖","💗","💕","🌸","✨"][Math.random()*5|0];e.style.left=Math.random()*100+"%";e.style.fontSize=12+Math.random()*22+"px";e.style.animationDuration=7+Math.random()*7+"s";
+ $("#hearts").appendChild(e);e.addEventListener("animationend",()=>{e.remove();hc--})}
+setInterval(heart,1100);
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.12});
-function reveal(){
-  const doReveal = () => document.querySelectorAll(".rv:not(.in)").forEach(e=>io.observe(e));
-  if (window.requestIdleCallback) {
-    requestIdleCallback(doReveal, { timeout: 1000 });
-  } else {
-    setTimeout(doReveal, 100);
-  }
-}
+function reveal(){document.querySelectorAll(".rv:not(.in)").forEach(e=>io.observe(e))}
 document.addEventListener("pointerdown",e=>{const b=e.target.closest(".btn,.tabs button,#pl button,.send");if(!b)return;
  const r=b.getBoundingClientRect(),z=Math.max(r.width,r.height)*2,s=document.createElement("span");s.className="rp";
  s.style.cssText=`width:${z}px;height:${z}px;left:${e.clientX-r.left-z/2}px;top:${e.clientY-r.top-z/2}px`;b.appendChild(s);setTimeout(()=>s.remove(),650);
- try{navigator.vibrate&&navigator.vibrate(8)}catch(x){}});
+ try{navigator.vibrate&&navigator.vibrate(8)}catch(x){}},{passive:true});
 /* lightbox */
-let li=0,sl=null;
-function showLb(i){const L=IM();if(!L.length)return;li=(i+L.length)%L.length;const el=$("#lb img");el.classList.add("o");
+let li=0,sl=null,LBL=null;
+const LB=()=>LBL||IM();
+function showLb(i){const L=LB();if(!L.length)return;li=(i+L.length)%L.length;const el=$("#lb img");el.classList.add("o");
  setTimeout(()=>{const m=L[li];el.src=m.src;$("#lbc").textContent=m.cap||"";$("#lbn").textContent=(li+1)+" / "+L.length+(m.date?" · "+fdate(m.date):"");el.classList.remove("o")},220)}
-function openLb(i){$("#lb").style.display="flex";showLb(i)}
-function closeLb(){$("#lb").style.display="none";stopSl()}
+function openLb(i,list){LBL=list||null;$("#lb").classList.toggle("one",LB().length<2);show("#lb");showLb(i)}
+function closeLb(){hide("#lb");stopSl();LBL=null}
 function stopSl(){clearInterval(sl);sl=null;$("#lbp").textContent="▶ Slayt"}
 $("#lbx").onclick=closeLb;$("#lbL").onclick=e=>{e.stopPropagation();showLb(li-1)};$("#lbR").onclick=e=>{e.stopPropagation();showLb(li+1)};
 $("#lbp").onclick=e=>{e.stopPropagation();if(sl)return stopSl();$("#lbp").textContent="⏸ Durdur";sl=setInterval(()=>showLb(li+1),3200)};
@@ -79,36 +81,69 @@ $("#lb").addEventListener("touchend",e=>{const d=e.changedTouches[0].clientX-tx;
 /* fal */
 let lastF=-1;
 $("#falB").onclick=()=>{const f=S.fals||[],t=$("#falT");if(!f.length)return;const b=$("#ball");b.classList.add("sh");t.classList.add("o");$("#falB").disabled=true;
- setTimeout(()=>{let k;do{k=Math.random()*f.length|0}while(f.length>1&&k===lastF);lastF=k;t.textContent=f[k];t.classList.remove("o");b.classList.remove("sh");$("#falB").disabled=false;$("#falB").textContent="Bir fal daha 🔮";for(let i=0;i<8;i++)setTimeout(heart,i*90)},900)};
+ setTimeout(()=>{let k;do{k=Math.random()*f.length|0}while(f.length>1&&k===lastF);lastF=k;t.textContent=f[k];t.classList.remove("o");b.classList.remove("sh");$("#falB").disabled=false;$("#falB").textContent="Bir fal daha 🔮";for(let i=0;i<6;i++)setTimeout(()=>heart(true),i*90)},900)};
 $("#ball").onclick=()=>$("#falB").click();
 
+/* ---------- şarkı deposu (Firestore parçalı + yerel önbellek) ---------- */
+const CH=700000,MAXS=10*1048576;
+const idb=(m,k,v)=>new Promise(res=>{try{const r=indexedDB.open("pr_media",1);r.onupgradeneeded=()=>r.result.createObjectStore("s");
+ r.onerror=()=>res(null);r.onsuccess=()=>{try{const t=r.result.transaction("s",m==="get"?"readonly":"readwrite"),s=t.objectStore("s"),q=m==="get"?s.get(k):m==="put"?s.put(v,k):s.delete(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);t.onabort=()=>res(null)}catch(e){res(null)}}}catch(e){res(null)}});
+const b64blob=(parts,mime)=>{const out=[];for(const p of parts){const bin=atob(p),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);out.push(u)}return new Blob(out,{type:mime})};
+const blobUrl=new Map();
+async function songSrc(m){if(m.src)return m.src;if(m.url)return m.url;if(blobUrl.has(m.id))return blobUrl.get(m.id);
+ let b=await idb("get",m.id);
+ if(!b){if(!fbReady)throw new Error("offline");
+  const ps=await Promise.all(Array.from({length:m.n},(_,i)=>getDoc(doc(db,"songs",m.id,"chunks",String(i)))));
+  b=b64blob(ps.map(p=>p.data().d),m.mime||"audio/mpeg");idb("put",m.id,b)}
+ const u=URL.createObjectURL(b);blobUrl.set(m.id,u);return u}
+const MIMES={mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",wav:"audio/wav",ogg:"audio/ogg",opus:"audio/ogg",flac:"audio/flac",mp4:"video/mp4",webm:"video/webm"};
+function readB64(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=()=>rej(r.error);r.readAsDataURL(f)})}
+async function upSong(f,pg){
+ if(f.size>MAXS)throw new Error(f.name+" çok büyük ("+kb(f.size)+"). En fazla 10 MB.");
+ const ext=(f.name.split(".").pop()||"").toLowerCase(),mime=f.type&&/^(audio|video)\//.test(f.type)?f.type:MIMES[ext];
+ if(!mime)throw new Error(f.name+" desteklenen bir ses/video dosyası değil.");
+ const b64=await readB64(f),n=Math.ceil(b64.length/CH),id=uid();
+ try{for(let i=0;i<n;i++){pg(f.name+" yükleniyor… %"+Math.round(i/n*100));await setDoc(doc(db,"songs",id,"chunks",String(i)),{i,d:b64.slice(i*CH,(i+1)*CH)})}
+  await setDoc(doc(db,"songs",id),{t:f.name.replace(/\.[^.]+$/,"").replace(/[_]+/g," ").slice(0,80),k:mime.startsWith("video")?"video":"audio",mime,n,size:f.size,ts:Date.now(),by:me})}
+ catch(e){for(let i=0;i<n;i++)deleteDoc(doc(db,"songs",id,"chunks",String(i))).catch(()=>{});throw e}}
+async function delSong(m){await deleteDoc(doc(db,"songs",m.id));if(m.n)for(let i=0;i<m.n;i++)deleteDoc(doc(db,"songs",m.id,"chunks",String(i))).catch(()=>{});idb("del",m.id);const u=blobUrl.get(m.id);if(u){blobUrl.delete(m.id)}}
+
 /* ---------- medya oynatıcı ---------- */
-const med=$("#med");let qi=0,shuf=false,rep=false,errN=0,started=false;
+const med=$("#med");med.preload="metadata";
+let qi=0,curId="",shuf=false,rep=false,errN=0,started=false,lt=0,seeking=false;
+const SG=()=>CFG.songs.map((s,i)=>({...s,id:"s"+i})).concat(UP);
 function setPP(on){$("#pPlay").textContent=on?"⏸":"▶";$("#pl").classList.toggle("pp",on)}
-function load(i,play=true){const L=CFG.songs;if(!L.length)return;qi=(i+L.length)%L.length;const m=L[qi];
- med.src=m.src;med.classList.toggle("vid",m.k==="video");$("#plT").textContent=m.t||"Şarkı "+(qi+1);$("#plS").textContent=(qi+1)+" / "+L.length+(m.k==="video"?" · video":"");
- if(play)med.play().catch(()=>setPP(false));plist()}
-function next(d=1){const L=CFG.songs;if(!L.length)return;load(shuf&&L.length>1?(qi+1+Math.random()*(L.length-1)|0):qi+d)}
-function plist(){const p=$("#pList");p.innerHTML="";CFG.songs.forEach((m,i)=>{const d=document.createElement("div");d.className="it"+(i===qi?" on":"");const s=document.createElement("span");s.textContent=(i+1)+". "+(m.t||"Şarkı");d.append(m.k==="video"?"🎬":"🎵",s);d.onclick=()=>load(i);p.appendChild(d)})}
-function startMedia(){if(started||!CFG.songs.length)return;started=true;$("#pl").style.display="block";med.volume=.7;load(0)}
+async function load(i,play=true){const L=SG();if(!L.length)return;qi=(i+L.length)%L.length;const m=L[qi],my=++lt;curId=m.id;
+ $("#plT").textContent=m.t||"Şarkı "+(qi+1);const sub=(qi+1)+" / "+L.length+(m.k==="video"?" · video":"");$("#plS").textContent=sub;plist();
+ let src;try{if(!m.src&&!m.url&&!blobUrl.has(m.id))$("#plS").textContent="Yükleniyor… ⏳";src=await songSrc(m)}catch(e){if(my!==lt)return;$("#plS").textContent="Yüklenemedi (internet?)";setPP(false);return}
+ if(my!==lt)return;$("#plS").textContent=sub;med.classList.toggle("vid",m.k==="video");med.src=src;
+ if(play)med.play().catch(()=>setPP(false));
+ try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:m.t||"Şarkı",artist:"Prensesimm"})}catch(e){}}
+function next(d=1){const L=SG();if(!L.length)return;load(shuf&&L.length>1?(qi+1+Math.random()*(L.length-1)|0):qi+d)}
+function plist(){const p=$("#pList");p.innerHTML="";SG().forEach((m,i)=>{const d=document.createElement("div");d.className="it"+(i===qi?" on":"");const s=document.createElement("span");s.textContent=(i+1)+". "+(m.t||"Şarkı");d.append(m.k==="video"?"🎬":"🎵",s);d.onclick=()=>load(i);p.appendChild(d)})}
+function startMedia(){if(started||!SG().length)return;started=true;$("#pl").style.display="block";med.volume=.7;load(0)}
+function songsChanged(){const L=SG();if(started){const k=L.findIndex(x=>x.id===curId);if(k>=0)qi=k;if(L.length){plist();$("#plS").textContent=(qi+1)+" / "+L.length}else{$("#pl").style.display="none";med.pause()}}else if(me)startMedia();if($("#panel").style.display==="flex")fillSongs()}
 med.onplay=()=>setPP(true);med.onpause=()=>setPP(false);
 med.onended=()=>{if(rep){med.currentTime=0;med.play()}else next()};
-med.onerror=()=>{if(++errN<CFG.songs.length)next();else setPP(false)};med.onloadeddata=()=>errN=0;
-med.ontimeupdate=()=>{$("#pCur").textContent=fmt(med.currentTime);$("#pDur").textContent=fmt(med.duration);if(med.duration)$("#pSeek").value=med.currentTime/med.duration*1000};
-$("#pSeek").oninput=e=>{if(med.duration)med.currentTime=e.target.value/1000*med.duration};
+med.onerror=()=>{if(!med.getAttribute("src"))return;if(++errN<SG().length)next();else setPP(false)};med.onloadeddata=()=>errN=0;
+med.ontimeupdate=()=>{if(!$("#pl").classList.contains("open")||seeking)return;$("#pCur").textContent=fmt(med.currentTime);$("#pDur").textContent=fmt(med.duration);if(med.duration)$("#pSeek").value=med.currentTime/med.duration*1000};
+$("#pSeek").onpointerdown=()=>seeking=true;$("#pSeek").onpointerup=()=>seeking=false;
+$("#pSeek").oninput=e=>{if(med.duration){med.currentTime=e.target.value/1000*med.duration;$("#pCur").textContent=fmt(med.currentTime)}};
 $("#pVol").oninput=e=>med.volume=e.target.value/100;
-$("#pPlay").onclick=()=>{med.paused?med.play().catch(()=>{}):med.pause()};
+$("#pPlay").onclick=()=>{if(!med.getAttribute("src"))return load(qi);med.paused?med.play().catch(()=>{}):med.pause()};
 $("#pNext").onclick=()=>next(1);$("#pPrev").onclick=()=>{if(med.currentTime>3)med.currentTime=0;else next(-1)};
-$("#pOpen").onclick=()=>{const o=$("#pl").classList.toggle("open");$("#pOpen").textContent=o?"⌃":"⌄"};
+$("#pOpen").onclick=()=>{const o=$("#pl").classList.toggle("open");$("#pOpen").textContent=o?"⌃":"⌄";if(o)med.ontimeupdate()};
 $("#pShuf").onclick=e=>{shuf=!shuf;e.currentTarget.classList.toggle("on",shuf)};$("#pRep").onclick=e=>{rep=!rep;e.currentTarget.classList.toggle("on",rep)};
+try{if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("nexttrack",()=>next(1));navigator.mediaSession.setActionHandler("previoustrack",()=>next(-1))}}catch(e){}
 /* arka plan resimleri */
-function bgFlash(){const L=IM();if(!me||!L.length)return;const el=$("#bgi");el.style.backgroundImage='url("'+L[Math.random()*L.length|0].src+'")';el.classList.add("on");setTimeout(()=>el.classList.remove("on"),5500)}
+function bgFlash(){const L=IM();if(!me||!L.length||document.hidden||document.body.classList.contains("ov"))return;const el=$("#bgi");el.style.backgroundImage='url("'+L[Math.random()*L.length|0].src+'")';el.classList.add("on");setTimeout(()=>el.classList.remove("on"),5500)}
 setTimeout(bgFlash,7000);setInterval(bgFlash,24000);
 
 /* ---------- bildirim ---------- */
 let bc=null,tT=null;
-if(NATIVE)App.addListener("appStateChange",s=>active=s.isActive);
-document.addEventListener("visibilitychange",()=>{if(!NATIVE)active=!document.hidden});
+document.addEventListener("visibilitychange",()=>{if(!NATIVE){active=!document.hidden;if(active)resume()}});
+if(NATIVE)App.addListener("appStateChange",s=>{active=s.isActive;if(active)resume()});
+function resume(){ping();markRead();if(!fbReady)initFb()}
 function beep(){try{bc=bc||new (window.AudioContext||window.webkitAudioContext)();bc.resume();[880,1320].forEach((f,i)=>{const o=bc.createOscillator(),g=bc.createGain(),t=bc.currentTime+i*.14;o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.2,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g).connect(bc.destination);o.start(t);o.stop(t+.3)})}catch(e){}}
 function toast(t,b){const el=$("#toast");el.innerHTML="";const x=document.createElement("b");x.textContent=t;const y=document.createElement("span");y.textContent=b;el.append(x,y);el.classList.add("on");clearTimeout(tT);tT=setTimeout(()=>el.classList.remove("on"),4500)}
 $("#toast").onclick=()=>{$("#toast").classList.remove("on");openDM()};
@@ -121,60 +156,158 @@ if(NATIVE)PushNotifications.addListener("registration",t=>{if(db&&me)setDoc(doc(
 
 /* ---------- mesajlaşma ---------- */
 const seenGet=()=>{try{return +localStorage.getItem("pr_seen")||0}catch(e){return 0}},seenSet=()=>{try{localStorage.setItem("pr_seen",Date.now())}catch(e){}};
+const othr=()=>S.users.map(nu).find(u=>u!==me)||"";
+const dmShown=()=>$("#dm").classList.contains("show");
 function avEl(u){const p=P[u]||{},d=document.createElement("div");d.className="av";if(p.pic){const i=new Image();i.src=p.pic;d.appendChild(i)}else d.textContent=(p.name||nameOf(u)||"?").charAt(0).toUpperCase();return d}
-function dmRender(){const box=$("#dmMsgs"),al=S.users.map(nu),all=M.filter(d=>al.includes(d.from)).map(d=>({...d,k:"m"})).concat(A.map(d=>({...d,k:"a"}))).sort((a,b)=>a.ts-b.ts);box.innerHTML="";
- all.forEach(d=>{const tm=new Date(d.ts).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
-  if(d.k==="a"){const e=document.createElement("div");e.className="dmb an";const t=document.createElement("span");t.textContent="📣 "+d.text;const s=document.createElement("small");s.textContent="Duyuru · "+tm;e.append(t,s);box.appendChild(e);return}
-  const mine=d.from===me,r=document.createElement("div");r.className="dmr "+(mine?"me":"ot");const e=document.createElement("div");e.className="dmb "+(mine?"me":"ot");
-  const t=document.createElement("span");t.textContent=d.text;const s=document.createElement("small");s.textContent=((P[d.from]||{}).name||nameOf(d.from))+" · "+tm;e.append(t,s);r.append(avEl(d.from),e);box.appendChild(r)});
- box.scrollTop=1e9}
-function hdr(){const o=S.users.map(nu).find(u=>u!==me)||"",a=$("#dmAv");a.innerHTML="";a.appendChild(avEl(o));$("#dmTt").textContent=(P[o]||{}).name||nameOf(o)||"Mesajlar";const m=$("#myAv");if(m){m.innerHTML="";m.appendChild(avEl(me))}}
-function badge(){const b=$("#dmBd");b.textContent=unread;b.style.display=unread?"flex":"none"}
-function incoming(t,b){if($("#dm").classList.contains("show")&&active){seenSet();return}unread++;badge();notify(t,b)}
-function openDM(){const d=$("#dm");d.style.display="flex";requestAnimationFrame(()=>d.classList.toggle("show"));unread=0;badge();seenSet();dmRender()}
-$("#dmB").onclick=openDM;$("#dmX").onclick=()=>$("#dm").classList.remove("show");
-async function dmSend(a){const t=$("#dmI").value.trim();if(!t||!db)return;$("#dmI").value="";try{await addDoc(collection(db,a?"ann":"msgs"),{from:me,text:t.slice(0,1000),ts:Date.now()});seenSet()}catch(e){$("#dmNote").textContent="Gönderilemedi 💔 (internet?)"}}
-$("#dmS").onclick=()=>dmSend(false);$("#dmAnn").onclick=()=>dmSend(true);$("#dmI").onkeydown=e=>{if(e.key==="Enter")dmSend(false)};
+/* durum: çevrimiçi / yazıyor / görüldü */
+function ping(x){if(!fbReady||!me||!db)return;setDoc(doc(db,"status",me),{u:me,seen:Date.now(),...(x||{})},{merge:true}).catch(()=>{})}
+setInterval(()=>{if(active&&!document.hidden)ping()},45000);
+let lastRd=0;
+function markRead(){if(!dmShown()||!active||!fbReady)return;const n=Date.now();if(n-lastRd<1500)return;lastRd=n;seenSet();ping({read:n})}
+function stLine(){const o=ST[othr()]||{},n=Date.now();let t,on=0;
+ if(o.typ&&n-o.typ<6000){t="yazıyor…";on=1}else if(o.seen&&n-o.seen<100000){t="çevrimiçi";on=1}else if(o.seen)t="son görülme "+(dkey(o.seen)===dkey(n)?"":dlabel(o.seen)+" ")+tfmt(o.seen);else t="anlık mesajlaşma";
+ $("#dmSt").textContent=t;$("#dmDot").classList.toggle("off",!on)}
+setInterval(()=>{if(dmShown())stLine()},4000);
+function hdr(){const o=othr(),a=$("#dmAv");a.innerHTML="";a.appendChild(avEl(o));$("#dmTt").textContent=(P[o]||{}).name||nameOf(o)||"Mesajlar";const m=$("#myAv");if(m){m.innerHTML="";m.appendChild(avEl(me))}stLine()}
+function badge(){const b=$("#dmBd");b.textContent=unread>99?"99+":unread;b.style.display=unread?"flex":"none"}
+function note(t){$("#dmNote").textContent=t;$("#dmNote").style.display=t?"block":"none"}
+function netNote(){note(!navigator.onLine?"📡 İnternet yok — mesajların bağlanınca gönderilir.":(!fbReady?fbMsg():""))}
+addEventListener("online",()=>{if(db)enableNetwork(db).catch(()=>{});netNote();if(!fbReady)initFb()});addEventListener("offline",netNote);
+function incoming(t,b){if(dmShown()&&active){markRead();return}unread++;badge();notify(t,b)}
+function openDM(){const d=$("#dm");d.style.display="flex";unread=0;badge();stick=true;requestAnimationFrame(()=>{d.classList.add("show");ovSync()});seenSet();dmRender();markRead();netNote()}
+function closeDM(){$("#dm").classList.remove("show");closeMenu();$("#dmEmo").classList.remove("on");$("#dmI").blur();ovSync()}
+$("#dmB").onclick=openDM;$("#dmX").onclick=closeDM;
+const rows=new Map();let stick=true;
+function rowEl(d,gf,gl,oth){
+ const mine=d.k==="m"&&d.from===me,el=document.createElement("div");
+ if(d.k==="a"){el.className="dmb an";const t=document.createElement("span");t.textContent="📣 "+d.text;const s=document.createElement("small");s.textContent="Duyuru · "+tfmt(d.ts);el.append(t,s);if(isAdm())el.onclick=()=>openMenu(d);return el}
+ el.className="dmr "+(mine?"me":"ot")+(gf?"":" g");const b=document.createElement("div");b.className="dmb "+(mine?"me":"ot");
+ if(d.img){const im=new Image();im.className="pic";im.src=d.img;im.onload=()=>{if(stick)$("#dmMsgs").scrollTop=1e9};im.onclick=e=>{e.stopPropagation();openLb(0,[{src:d.img,cap:d.text||"",date:""}])};b.appendChild(im)}
+ if(d.text){const t=document.createElement("span");t.textContent=d.text;b.appendChild(t)}
+ const rx=d.rx||{},ks=Object.keys(rx);if(ks.length){const r=document.createElement("div");r.className="rx";const c={};ks.forEach(u=>c[rx[u]]=(c[rx[u]]||0)+1);Object.keys(c).forEach(e=>{const s=document.createElement("span");s.textContent=e+(c[e]>1?" "+c[e]:"");r.appendChild(s)});b.appendChild(r)}
+ const s=document.createElement("small");s.textContent=tfmt(d.ts);
+ if(mine){const k=document.createElement("i");k.className="tk";k.textContent=d._p?"🕓":(oth.read&&oth.read>=d.ts?"✓✓":"✓");if(k.textContent==="✓✓")k.classList.add("rd");s.append(" ",k)}
+ b.appendChild(s);b.onclick=()=>openMenu(d);
+ if(mine)el.append(b);else{const av=gl?avEl(d.from):document.createElement("div");if(!gl)av.className="av sp";el.append(av,b)}
+ return el}
+function dmRender(){const box=$("#dmMsgs"),al=S.users.map(nu);
+ const all=M.filter(d=>al.includes(d.from)).map(d=>({...d,k:"m"})).concat(A.map(d=>({...d,k:"a"}))).sort((a,b)=>a.ts-b.ts);
+ stick=!box.childElementCount||box.scrollHeight-box.scrollTop-box.clientHeight<160;
+ const oth=ST[othr()]||{},frag=document.createDocumentFragment(),keep=new Set();let lastMine=false;
+ if(M.length>=lim){const mb=document.createElement("button");mb.className="more";mb.textContent="⬆ Eski mesajları yükle";mb.onclick=()=>{lim+=100;skipN=true;subMsgs()};frag.appendChild(mb)}
+ if(!all.length){const e=document.createElement("div");e.className="dmempty";e.textContent="Henüz mesaj yok. İlk mesajı sen yaz 💌";frag.appendChild(e)}
+ all.forEach((d,i)=>{const pv=all[i-1],nx=all[i+1];
+  if(!pv||dkey(pv.ts)!==dkey(d.ts)){const s=document.createElement("div");s.className="sep";const t=document.createElement("span");t.textContent=dlabel(d.ts);s.appendChild(t);frag.appendChild(s)}
+  const gf=!pv||pv.k!==d.k||pv.from!==d.from||d.ts-pv.ts>3e5||dkey(pv.ts)!==dkey(d.ts),gl=!nx||nx.k!==d.k||nx.from!==d.from||nx.ts-d.ts>3e5||dkey(nx.ts)!==dkey(d.ts);
+  const key=d.k+(d.id||d.ts+d.from),p=P[d.from]||{},mine=d.k==="m"&&d.from===me;
+  const sig=[d.text,d.img?d.img.length:0,JSON.stringify(d.rx||{}),d._p?1:0,gf,gl,mine?(oth.read&&oth.read>=d.ts?2:1):0,p.name,p.pic?p.pic.length:0].join("|");
+  let r=rows.get(key);if(!r||r.s!==sig){r={s:sig,e:rowEl(d,gf,gl,oth)};rows.set(key,r)}
+  keep.add(key);frag.appendChild(r.e);lastMine=mine});
+ rows.forEach((v,k)=>{if(!keep.has(k))rows.delete(k)});
+ const st=box.scrollTop;box.innerHTML="";box.appendChild(frag);
+ if(stick||lastMine)requestAnimationFrame(()=>box.scrollTop=box.scrollHeight);else box.scrollTop=st}
+/* mesaj menüsü: tepki / kopyala / sil */
+const EMO=["❤️","😂","😍","😮","😢","👍"];
+function openMenu(d){menuD=d;const m=$("#dmMenu"),r=m.querySelector(".rxr");r.innerHTML="";
+ const isM=d.k==="m";r.style.display=isM?"flex":"none";
+ if(isM)EMO.forEach(e=>{const b=document.createElement("button");b.textContent=e;if((d.rx||{})[me]===e)b.classList.add("on");b.onclick=()=>react(d,e);r.appendChild(b)});
+ m.querySelector('[data-a="copy"]').style.display=d.text?"block":"none";
+ m.querySelector('[data-a="del"]').style.display=(isAdm()||(isM&&d.from===me))?"block":"none";
+ m.classList.add("on")}
+function closeMenu(){$("#dmMenu").classList.remove("on");menuD=null}
+let menuD=null;
+async function react(d,e){closeMenu();if(!fbReady)return;try{await updateDoc(doc(db,"msgs",d.id),{["rx."+me]:(d.rx||{})[me]===e?deleteField():e})}catch(x){note("Tepki gönderilemedi")}}
+$("#dmMenu").onclick=e=>{if(e.target.id==="dmMenu")closeMenu()};
+$("#dmMenu").querySelectorAll("button[data-a]").forEach(b=>b.onclick=async()=>{const d=menuD,a=b.dataset.a;closeMenu();if(!d)return;
+ if(a==="copy"){try{await navigator.clipboard.writeText(d.text);toast("📋 Kopyalandı","")}catch(e){const t=document.createElement("textarea");t.value=d.text;document.body.appendChild(t);t.select();try{document.execCommand("copy");toast("📋 Kopyalandı","")}catch(x){}t.remove()}}
+ else if(a==="del"&&confirm("Bu mesaj silinsin mi?")){try{await deleteDoc(doc(db,d.k==="a"?"ann":"msgs",d.id))}catch(e){note("Silinemedi")}}});
+/* emoji paneli */
+const EP="😀😁😂🤣😊😍🥰😘😚😋😜🤗🤭🥺😢😭😡😴🤔😎🥳😇🙈💋💌💘💖💗💓💞💕❤️🧡💛💚💙💜🤍🔥✨🌹🌸🎁🍫🎶👑🌙⭐🙏👍👏🫶🤝🍀☕🍕".match(/\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*/gu)||[];
+EP.forEach(e=>{const b=document.createElement("button");b.textContent=e;b.onclick=()=>{const t=$("#dmI"),s=t.selectionStart||t.value.length;t.value=t.value.slice(0,s)+e+t.value.slice(t.selectionEnd||s);t.focus();t.selectionStart=t.selectionEnd=s+e.length;grow()};$("#dmEmo").appendChild(b)});
+$("#dmE").onclick=()=>$("#dmEmo").classList.toggle("on");
+function grow(){const t=$("#dmI");t.style.height="auto";t.style.height=Math.min(t.scrollHeight,110)+"px"}
+let lastTyp=0;
+$("#dmI").oninput=()=>{grow();const n=Date.now();if(n-lastTyp>2500&&$("#dmI").value){lastTyp=n;ping({typ:n})}};
+async function dmSend(a){const el=$("#dmI"),t=el.value.trim();if(!t||!db||!fbReady)return;el.value="";grow();el.focus();$("#dmEmo").classList.remove("on");stick=true;
+ try{await addDoc(collection(db,a?"ann":"msgs"),{from:me,text:t.slice(0,2000),ts:Date.now()});seenSet();lastTyp=0;ping({typ:0})}catch(e){if(!el.value)el.value=t;grow();note("Gönderilemedi 💔 "+(e.code||"internet?"))}}
+$("#dmS").onclick=()=>dmSend(false);$("#dmAnn").onclick=()=>dmSend(true);
+$("#dmI").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();dmSend(false)}};
+$("#dmImg").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!fbReady)return note(fbMsg()||"İnternet gerekli");
+ try{note("📷 Fotoğraf gönderiliyor…");const r=await shr(f,900,{q:.72});await addDoc(collection(db,"msgs"),{from:me,text:"",img:r.src,ts:Date.now()});seenSet();stick=true;netNote()}catch(x){note("Fotoğraf gönderilemedi (desteklenmeyen biçim?)")}};
+let uM=null,uA=null,lim=150,skipN=false;
+function subMsgs(){if(uM)uM();let f=true;const seen=seenGet()||Date.now(),cb=()=>{if(dmShown()){dmRender();markRead()}};
+ uM=onSnapshot(query(collection(db,"msgs"),orderBy("ts","desc"),limit(lim)),s=>{const w=s.docChanges();M=s.docs.map(x=>({id:x.id,...x.data(),_p:x.metadata.hasPendingWrites}));
+  if(f){f=false;if(firstM){firstM=false;const n=M.filter(d=>d.from!==me&&d.ts>seen).length;if(n){unread=n;badge();notify("💌 Okunmamış mesaj",n+" yeni mesajın var")}}}
+  else w.forEach(c=>{if(c.type==="added"){const d=c.doc.data();if(d.from!==me)incoming("💌 "+((P[d.from]||{}).name||nameOf(d.from)),d.text||"📷 Fotoğraf")}});cb()},syncErr)}
 function dmStart(){if(dmOn)return;$("#dmB").style.display="flex";$("#setB").style.display="flex";$("#dmAnn").style.display=isAdm()?"flex":"none";hdr();
- if(!fbReady){$("#dmNote").textContent="Bağlanıyor… (mesajlaşma için internet gerekli)";return}
- dmOn=true;$("#dmNote").textContent="";$("#dmI").disabled=false;
- const seen=seenGet(),cb=()=>{if($("#dm").classList.contains("show"))dmRender()};
- onSnapshot(collection(db,"profiles"),s=>{P={};s.docs.forEach(x=>{const d=x.data();if(d&&d.u)P[d.u]=d});hdr();cb();
-  if(!profOnce&&!s.metadata.fromCache){profOnce=true;const my=meName||nameOf(me);if(!P[me]||P[me].name!==my)setDoc(doc(db,"profiles",me),{u:me,name:my,pic:(P[me]||{}).pic||""}).catch(()=>{})}});
- onSnapshot(query(collection(db,"msgs"),orderBy("ts","desc"),limit(150)),s=>{const w=s.docChanges();M=s.docs.map(x=>x.data());
-  if(firstM){firstM=false;const n=M.filter(d=>d.from!==me&&d.ts>seen).length;if(n){unread=n;badge();notify("💌 Okunmamış mesaj",n+" yeni mesajın var")}}
-  else w.forEach(c=>{if(c.type==="added"){const d=c.doc.data();if(d.from!==me)incoming("💌 "+((P[d.from]||{}).name||nameOf(d.from)),d.text)}});cb()});
- onSnapshot(query(collection(db,"ann"),orderBy("ts","desc"),limit(50)),s=>{const w=s.docChanges();A=s.docs.map(x=>x.data());
+ if(!fbReady){netNote();return}
+ dmOn=true;netNote();const seen=seenGet()||Date.now(),cb=()=>{if(dmShown()){dmRender();markRead()}};ping();
+ onSnapshot(collection(db,"profiles"),s=>{P={};s.docs.forEach(x=>{const d=x.data();if(d&&d.u)P[d.u]=d});hdr();rows.clear();if(dmShown())dmRender();
+  if(!profOnce&&!s.metadata.fromCache){profOnce=true;const my=meName||nameOf(me);if(!P[me]||P[me].name!==my)setDoc(doc(db,"profiles",me),{u:me,name:my,pic:(P[me]||{}).pic||""}).catch(()=>{})}},syncErr);
+ onSnapshot(collection(db,"status"),s=>{ST={};s.docs.forEach(x=>ST[x.id]=x.data());stLine();if(dmShown())dmRender()},()=>{});
+ subMsgs();
+ onSnapshot(query(collection(db,"ann"),orderBy("ts","desc"),limit(50)),s=>{const w=s.docChanges();A=s.docs.map(x=>({id:x.id,...x.data()}));
   if(firstA){firstA=false;const n=A.filter(d=>d.from!==me&&d.ts>seen).length;if(n){unread+=n;badge();notify("📣 Duyuru",A[0].text)}}
-  else w.forEach(c=>{if(c.type==="added"){const d=c.doc.data();if(d.from!==me)incoming("📣 Duyuru",d.text)}});cb()})}
+  else w.forEach(c=>{if(c.type==="added"){const d=c.doc.data();if(d.from!==me)incoming("📣 Duyuru",d.text)}});cb()},syncErr)}
 /* ayarlar + profil */
-function setSync(){$("#sN").checked=!!pref.n;$("#sS").checked=!!pref.s;$("#sV").checked=!!pref.v}
+function setSync(){$("#sN").checked=!!pref.n;$("#sS").checked=!!pref.s;$("#sV").checked=!!pref.v;connSync()}
+function connSync(){const c=$("#sConn");c.textContent=fbReady?"✅ Sunucuya bağlı":"❌ "+fbMsg();$("#sRetry").style.display=fbReady?"none":"inline-block"}
+$("#sRetry").onclick=()=>{fbErr="";$("#sConn").textContent="⏳ Bağlanıyor…";initFb()};
 $("#setB").onclick=()=>{hdr();setSync();$("#sErr").textContent="";show("#set")};$("#sClose").onclick=()=>hide("#set");
 $("#sS").onchange=e=>{pref.s=e.target.checked?1:0;savePref()};$("#sV").onchange=e=>{pref.v=e.target.checked?1:0;savePref()};
 $("#sN").onchange=async e=>{pref.n=e.target.checked?1:0;savePref();if(pref.n)await askPerm()};
 $("#sTest").onclick=()=>{toast("🔔 Deneme","Bildirimler çalışıyor 💖");if(pref.s)beep();if(pref.v)try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}sysNotify("🔔 Deneme","Bildirimler çalışıyor 💖")};
-function shr(f,n,q){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const c=document.createElement("canvas");
- if(q.sq){const z=Math.min(i.width,i.height);c.width=c.height=Math.min(n,z);c.getContext("2d").drawImage(i,(i.width-z)/2,(i.height-z)/2,z,z,0,0,c.width,c.height)}
- else{const r=Math.min(1,n/Math.max(i.width,i.height));c.width=i.width*r;c.height=i.height*r;c.getContext("2d").drawImage(i,0,0,c.width,c.height)}
- URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",q.q))};i.onerror=rej;i.src=u})}
-$("#fPic").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!fbReady){$("#sErr").textContent="Profil için internet gerekli.";return}
- try{const pic=await shr(f,160,{sq:1,q:.82});await setDoc(doc(db,"profiles",me),{u:me,name:meName||nameOf(me),pic});$("#sErr").textContent=""}catch(x){$("#sErr").textContent="Fotoğraf kaydedilemedi."}};
+/* görseli küçült: {src, th} (th = kare küçük resim) */
+function shr(f,n,q){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{try{
+ const draw=(w,h,sx,sy,sw,sh)=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(i,sx,sy,sw,sh,0,0,w,h);return c};
+ let c;if(q.sq){const z=Math.min(i.width,i.height),s=Math.min(n,z);c=draw(s,s,(i.width-z)/2,(i.height-z)/2,z,z)}
+ else{const r=Math.min(1,n/Math.max(i.width,i.height));c=draw(Math.round(i.width*r),Math.round(i.height*r),0,0,i.width,i.height)}
+ let qq=q.q,src=c.toDataURL("image/jpeg",qq);while(src.length>850000&&qq>.3){qq-=.12;src=c.toDataURL("image/jpeg",qq)}
+ let th;if(q.th){const z=Math.min(i.width,i.height);th=draw(320,320,(i.width-z)/2,(i.height-z)/2,z,z).toDataURL("image/jpeg",.7)}
+ URL.revokeObjectURL(u);res({src,th})}catch(e){rej(e)}};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("img"))};i.src=u})}
+$("#fPic").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!fbReady){$("#sErr").textContent=fbMsg()||"Profil için internet gerekli.";return}
+ try{const r=await shr(f,160,{sq:1,q:.82});await setDoc(doc(db,"profiles",me),{u:me,name:meName||nameOf(me),pic:r.src});$("#sErr").textContent=""}catch(x){$("#sErr").textContent="Fotoğraf kaydedilemedi."}};
 
 /* ---------- yönetim ---------- */
-$("#adm").onclick=()=>{D={name:S.name,msg:S.msg,start:S.start||"",notes:[...(S.notes||[])],fals:[...(S.fals||[])],users:[...S.users],caps:{}};fillPanel();show("#panel")};
+$("#adm").onclick=()=>{D={name:S.name,msg:S.msg,start:S.start||"",notes:[...(S.notes||[])],fals:[...(S.fals||[])],users:[...S.users],ed:{}};fillPanel();fillSongs();show("#panel")};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>hide("#panel"));
-function fillPanel(){$("#fName").value=D.name;$("#fMsg").value=D.msg;$("#fDate").value=D.start;$("#fNotes").value=D.notes.join("\n");$("#fFal").value=D.fals.join("\n");$("#fUsers").value=D.users.join("\n");$("#perr").textContent="";
+function fillPanel(){$("#fName").value=D.name;$("#fMsg").value=D.msg;$("#fDate").value=D.start;$("#fNotes").value=D.notes.join("\n");$("#fFal").value=D.fals.join("\n");$("#fUsers").value=D.users.join("\n");$("#perr").textContent=fbReady?"":fbMsg();
  const t=$("#pcs");t.innerHTML="";if(!R.length)t.innerHTML='<p class="empty">Panelden eklenmiş fotoğraf yok.</p>';
- R.forEach(m=>{const d=document.createElement("div");d.className="pc";const im=new Image();im.src=m.src;const w=document.createElement("div");
-  const c=document.createElement("input");c.placeholder="Altyazı";c.value=D.caps[m.id]??m.cap??"";c.oninput=()=>D.caps[m.id]=c.value;
-  const ac=document.createElement("div");ac.className="ac";const b=document.createElement("button");b.textContent="🗑 Sil";b.onclick=async()=>{await deleteDoc(doc(db,"photos",m.id))};ac.appendChild(b);w.append(c,ac);d.append(im,w);t.appendChild(d)})}
+ R.forEach(m=>{const d=document.createElement("div");d.className="pc";const im=new Image();im.src=m.th||m.src;const w=document.createElement("div");
+  const ed=()=>D.ed[m.id]=D.ed[m.id]||{cap:m.cap||"",date:m.date||""};
+  const c=document.createElement("input");c.placeholder="Altyazı";c.value=(D.ed[m.id]||{}).cap??m.cap??"";c.oninput=()=>ed().cap=c.value;
+  const dt=document.createElement("input");dt.type="date";dt.value=(D.ed[m.id]||{}).date??m.date??"";dt.oninput=()=>ed().date=dt.value;
+  const ac=document.createElement("div");ac.className="ac";const b=document.createElement("button");b.textContent="🗑 Sil";b.onclick=async()=>{if(!confirm("Fotoğraf silinsin mi?"))return;try{await deleteDoc(doc(db,"photos",m.id))}catch(x){$("#perr").textContent="Silinemedi: "+(x.code||"hata")}};ac.appendChild(b);w.append(c,dt,ac);d.append(im,w);t.appendChild(d)})}
+function fillSongs(){const t=$("#sgl");t.innerHTML="";
+ CFG.songs.forEach(m=>{const d=document.createElement("div");d.className="sgr";const s=document.createElement("span");s.textContent="🎵 "+(m.t||"Şarkı");const g=document.createElement("small");g.textContent="uygulama içinde";d.append(s,g);t.appendChild(d)});
+ if(!UP.length&&!CFG.songs.length)t.innerHTML='<p class="empty">Henüz şarkı yok.</p>';
+ UP.forEach(m=>{const d=document.createElement("div");d.className="sgr";const i=document.createElement("input");i.value=m.t||"";i.onchange=()=>updateDoc(doc(db,"songs",m.id),{t:i.value.trim()||m.t}).catch(()=>{});
+  const g=document.createElement("small");g.textContent=(m.k==="video"?"🎬 ":"🎵 ")+(m.size?kb(m.size):"bağlantı");
+  const b=document.createElement("button");b.textContent="🗑";b.onclick=async()=>{if(!confirm("Şarkı silinsin mi?"))return;try{await delSong(m)}catch(x){$("#sgP").textContent="Silinemedi: "+(x.code||"hata")}};d.append(i,g,b);t.appendChild(d)})}
 document.querySelectorAll(".tabs button[data-t]").forEach(b=>b.onclick=()=>{b.parentNode.querySelectorAll("button").forEach(x=>x.classList.remove("on"));document.querySelectorAll("#panel .tp").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#"+b.dataset.t).classList.add("on")});
-$("#fImg").onchange=async e=>{if(!fbReady){$("#perr").textContent="İnternet gerekli.";return}$("#perr").textContent="Fotoğraflar yükleniyor…";
- for(const f of e.target.files){try{await addDoc(collection(db,"photos"),{src:await shr(f,900,{q:.7}),cap:"",date:new Date(f.lastModified).toISOString().slice(0,10),ts:Date.now()})}catch(x){$("#perr").textContent="Bir fotoğraf yüklenemedi."}}e.target.value="";if($("#perr").textContent.startsWith("Fotoğraflar"))$("#perr").textContent=""};
-$("#save").onclick=async()=>{if(!fbReady){$("#perr").textContent="İnternet gerekli.";return}
+$("#fImg").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pe=$("#perr");if(!fbReady){pe.textContent=fbMsg()||"İnternet gerekli.";return}
+ let ok=0,bad=0;for(let k=0;k<fs.length;k++){pe.textContent="Fotoğraf yükleniyor… "+(k+1)+"/"+fs.length;const f=fs[k];
+  try{const r=await shr(f,1000,{q:.74,th:1});await addDoc(collection(db,"photos"),{src:r.src,th:r.th,cap:"",date:new Date(f.lastModified||Date.now()).toISOString().slice(0,10),ts:Date.now()});ok++}catch(x){bad++}}
+ pe.textContent=bad?(ok+" yüklendi, "+bad+" yüklenemedi (HEIC/bozuk dosya olabilir; JPG/PNG dene)."):"✅ "+ok+" fotoğraf eklendi"};
+$("#fSong").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pg=t=>$("#sgP").textContent=t;if(!fbReady)return pg(fbMsg()||"İnternet gerekli.");if(!navigator.onLine)return pg("İnternet yok.");
+ let ok=0;for(const f of fs){try{await upSong(f,pg);ok++}catch(x){pg("⚠ "+(x.message||x.code||"Yüklenemedi"));return}}pg("✅ "+ok+" şarkı eklendi")};
+$("#sgAdd").onclick=async()=>{const u=$("#sgU").value.trim(),t=$("#sgT").value.trim()||"Şarkı";if(!/^https?:\/\//i.test(u))return $("#sgP").textContent="Geçerli bir http(s) bağlantısı yaz.";if(!fbReady)return $("#sgP").textContent=fbMsg();
+ try{await setDoc(doc(db,"songs",uid()),{t:t.slice(0,80),k:/\.(mp4|webm)(\?|$)/i.test(u)?"video":"audio",url:u,ts:Date.now(),by:me});$("#sgU").value=$("#sgT").value="";$("#sgP").textContent="✅ Eklendi"}catch(x){$("#sgP").textContent="Eklenemedi: "+(x.code||"hata")}};
+$("#save").onclick=async()=>{if(!fbReady){$("#perr").textContent=fbMsg()||"İnternet gerekli.";return}
  const u=$("#fUsers").value.split("\n").map(x=>x.trim()).filter(Boolean);if(!u.length){$("#perr").textContent="En az bir kullanıcı adı olmalı.";return}
  const v={name:$("#fName").value.trim()||"Aslı",msg:$("#fMsg").value,start:$("#fDate").value,notes:$("#fNotes").value.split("\n").map(x=>x.trim()).filter(Boolean),fals:$("#fFal").value.split("\n").map(x=>x.trim()).filter(Boolean),users:u};
- try{await setDoc(doc(db,"site","main"),v);for(const id in D.caps){const m=R.find(x=>x.id===id);if(m)await setDoc(doc(db,"photos",id),{src:m.src,cap:D.caps[id],date:m.date||"",ts:m.ts})}$("#perr").textContent="Kaydedildi ✅"}catch(e){$("#perr").textContent="Kaydedilemedi: "+(e.message||"hata")}};
+ try{await setDoc(doc(db,"site","main"),v);for(const id in D.ed){const m=R.find(x=>x.id===id);if(m)await updateDoc(doc(db,"photos",id),{cap:D.ed[id].cap,date:D.ed[id].date})}D.ed={};$("#perr").textContent="Kaydedildi ✅"}catch(e){$("#perr").textContent="Kaydedilemedi: "+(e.message||"hata")}};
+
+/* ---------- geri tuşu (Android) ---------- */
+function back(){
+ if($("#dmMenu").classList.contains("on")){closeMenu();return true}
+ if($("#dmEmo").classList.contains("on")){$("#dmEmo").classList.remove("on");return true}
+ if($("#lb").style.display==="flex"){closeLb();return true}
+ for(const id of ["#panel","#set"])if($(id).style.display==="flex"){hide(id);return true}
+ if(dmShown()){closeDM();return true}
+ if($("#pl").classList.contains("open")){$("#pOpen").click();return true}
+ return false}
+if(NATIVE)App.addListener("backButton",()=>{if(!back()){try{App.minimizeApp()}catch(e){App.exitApp()}}});
 
 /* ---------- giriş ---------- */
 try{$("#un").value=localStorage.getItem("pr_u")||""}catch(e){}
@@ -187,8 +320,19 @@ function login(){const u=nu($("#un").value);if(!u){$("#gerr").textContent="Kulla
 $("#enter").onclick=login;$("#un").onkeydown=e=>{if(e.key==="Enter")login()};
 
 /* ---------- başlat ---------- */
-async function initFb(){try{const app=initializeApp(FB);db=getFirestore(app);await signInAnonymously(getAuth(app));fbReady=true;
- onSnapshot(doc(db,"site","main"),s=>{if(s.exists()){Object.assign(S,s.data());render();if(me)hdr()}});
- onSnapshot(query(collection(db,"photos"),orderBy("ts")),s=>{R=s.docs.map(d=>({id:d.id,...d.data()}));render()});
- if(me)dmStart()}catch(e){fbReady=false}}
+function startSync(){
+ onSnapshot(doc(db,"site","main"),s=>{if(s.exists()){Object.assign(S,s.data());render();if(me)hdr()}},syncErr);
+ onSnapshot(query(collection(db,"photos"),orderBy("ts")),s=>{R=s.docs.map(d=>({id:d.id,...d.data()}));renderGal()},syncErr);
+ onSnapshot(query(collection(db,"songs"),orderBy("ts")),s=>{UP=s.docs.map(d=>({id:d.id,...d.data()})).filter(m=>m.url||m.n);songsChanged()},syncErr)}
+let fbTry=0;
+async function initFb(){if(fbReady||fbBusy)return;fbBusy=true;
+ try{const app=getApps().length?getApp():initializeApp(FB);
+  if(!db){const o={experimentalForceLongPolling:true};
+   try{db=initializeFirestore(app,{...o,localCache:persistentLocalCache({tabManager:persistentSingleTabManager()})})}
+   catch(e){try{db=initializeFirestore(app,o)}catch(x){db=getFirestore(app)}}}
+  await Promise.race([signInAnonymously(getAuth(app)),new Promise((_,j)=>setTimeout(()=>j(new Error("zaman aşımı")),15000))]);fbReady=true;fbErr="";fbTry=0;
+  if(!synced){synced=true;startSync()}
+  if(me)dmStart();netNote();connSync()}
+ catch(e){fbReady=false;fbErr=(e&&(e.code||e.message))||"hata";setTimeout(initFb,Math.min(3000*++fbTry,30000));netNote();connSync()}
+ finally{fbBusy=false}}
 fetch("media.json").then(r=>r.json()).then(c=>{CFG=c;S={...c.site};S.users=S.users||["ecy2525","asli"];render();initFb()});
