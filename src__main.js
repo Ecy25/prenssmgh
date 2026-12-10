@@ -23,7 +23,7 @@ const fdate=d=>new Date(d+"T00:00:00").toLocaleDateString("tr-TR",{day:"numeric"
 const tfmt=ts=>new Date(ts).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
 const dkey=ts=>{const d=new Date(ts);return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate()};
 const dlabel=ts=>{const d=new Date(ts);return dkey(ts)===dkey(Date.now())?"Bugün":dkey(ts)===dkey(Date.now()-864e5)?"Dün":d.toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric"})};
-const pref={n:1,s:1,v:1};try{Object.assign(pref,JSON.parse(localStorage.getItem("pr_pref")||"{}"))}catch(e){}
+const pref={n:1,s:1,v:1,lite:0,am:1,au:1,fs:1};try{Object.assign(pref,JSON.parse(localStorage.getItem("pr_pref")||"{}"))}catch(e){}
 const savePref=()=>{try{localStorage.setItem("pr_pref",JSON.stringify(pref))}catch(e){}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const kb=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.round(n/1024)+" KB";
@@ -78,7 +78,7 @@ function tick(){const c=$("#cnt"),l=$("#cntl");if(!S||!S.start){if(cv.length){c.
  [Math.floor(ms/864e5),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60,Math.floor(ms/1e3)%60].forEach((v,i)=>{if(cv[i].textContent!=v)cv[i].textContent=v})}
 setInterval(()=>{if(active&&!document.hidden)tick()},1000);
 let hc=0;
-function heart(force){if(!force&&(!active||document.hidden||hc>=6||document.body.classList.contains("ov")))return;hc++;
+function heart(force){if(!force&&(!active||document.hidden||hc>=6||pref.lite||document.body.classList.contains("ov")))return;hc++;
  const e=document.createElement("div");e.className="h";e.textContent=["💖","💗","💕","🌸","✨"][Math.random()*5|0];e.style.left=Math.random()*100+"%";e.style.fontSize=12+Math.random()*22+"px";e.style.animationDuration=7+Math.random()*7+"s";
  $("#hearts").appendChild(e);e.addEventListener("animationend",()=>{e.remove();hc--})}
 setInterval(heart,1800);
@@ -187,7 +187,7 @@ function pickStart(){const L=SG();if(!L.length)return 0;let last="";try{last=loc
  const k=L.findIndex(x=>x.id===last);return k<0?0:(k+1)%L.length}
 function startMedia(){if(started)return;
  if(!songsReady){if(!startT)startT=setTimeout(()=>{songsReady=true;startMedia()},2500);return}
- started=true;$("#pl").style.display="block";med.volume=.7;plist();if(SG().length)load(pickStart())}
+ started=true;$("#pl").style.display="block";med.volume=.7;plist();if(SG().length)load(pickStart(),!!pref.am)}
 function songsChanged(){songsReady=true;const L=SG();if(started){const k=L.findIndex(x=>x.id===curId);if(k>=0)qi=k;plist();if(mode==="song"&&L.length)$("#plS").textContent=(qi+1)+" / "+L.length;else if(mode==="song"&&!L.length)med.pause()}else if(me)startMedia();if($("#panel").style.display==="flex")fillSongs()}
 med.onplay=()=>setPP(true);med.onpause=()=>setPP(false);
 med.onplaying=()=>{if(mode==="radio"&&curRad)$("#plS").textContent=liveSub(curRad)};
@@ -205,7 +205,7 @@ $("#pOpen").onclick=()=>{const o=$("#pl").classList.toggle("open");$("#pOpen").t
 $("#pShuf").onclick=e=>{shuf=!shuf;e.currentTarget.classList.toggle("on",shuf)};$("#pRep").onclick=e=>{rep=!rep;e.currentTarget.classList.toggle("on",rep)};
 try{if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("nexttrack",()=>next(1));navigator.mediaSession.setActionHandler("previoustrack",()=>next(-1))}}catch(e){}
 /* arka plan resimleri */
-function bgFlash(){const L=IM();if(!me||!L.length||document.hidden||document.body.classList.contains("ov"))return;const u=L[Math.random()*L.length|0].src,i=new Image();i.decoding="async";i.src=u;
+function bgFlash(){const L=IM();if(pref.lite||!me||!L.length||document.hidden||document.body.classList.contains("ov"))return;const u=L[Math.random()*L.length|0].src,i=new Image();i.decoding="async";i.src=u;
  const go=()=>{if(document.hidden)return;const el=$("#bgi");el.style.backgroundImage='url("'+u+'")';el.classList.add("on");setTimeout(()=>el.classList.remove("on"),5500)};
  (i.decode?i.decode():Promise.reject()).then(go,go)}
 setTimeout(bgFlash,7000);setInterval(bgFlash,24000);
@@ -354,13 +354,23 @@ function dmStart(){if(dmOn)return;$("#dmB").style.display="flex";$("#setB").styl
   if(firstA){firstA=false;const n=A.filter(d=>d.from!==me&&d.ts>seen).length;if(n){unread+=n;badge();notify("📣 Duyuru · Mesaja bak",A[0].text,1)}}
   else w.forEach(c=>{if(c.type==="added"){const d=c.doc.data();if(d.from!==me)incoming("📣 Duyuru · Mesaja bak",d.text,1)}});cb()},syncErr)}
 /* ayarlar + profil */
-function setSync(){$("#sN").checked=!!pref.n;$("#sS").checked=!!pref.s;$("#sV").checked=!!pref.v;connSync()}
-function connSync(){const c=$("#sConn");c.textContent=fbReady?"✅ Sunucuya bağlı":"❌ "+fbMsg();$("#sRetry").style.display=fbReady?"none":"inline-block";
- const p=$("#sPush");if(p)p.textContent=!NATIVE?"📲 Kapalıyken bildirim yalnızca telefondaki uygulamada çalışır.":!SA?"📲 Kapalıyken bildirim: kurulmadı (Yönetim → Bildirim)":!pushTok?"📲 Kapalıyken bildirim: telefon kaydı bekleniyor… (bildirim iznini aç)":"📲 Kapalıyken bildirim: açık ✅"+(pushErr?" · son hata: "+pushErr:"")}
+function setSync(){$("#sN").checked=!!pref.n;$("#sS").checked=!!pref.s;$("#sV").checked=!!pref.v;$("#sFx").checked=!!pref.lite;$("#sAm").checked=!!pref.am;$("#sAu").checked=!!pref.au;
+ document.querySelectorAll("#sFs button").forEach(b=>b.classList.toggle("on",+b.dataset.v===+pref.fs));connSync()}
+function connSync(){const c=$("#sConn"),p=$("#sPush");
+ if(c){c.textContent=fbReady?"Bağlı":(fbMsg()||"Bağlanıyor…");c.className="val "+(fbReady?"ok":"bad")}
+ $("#sRetry").style.display=fbReady?"none":"inline-block";
+ if(p){const ok=NATIVE&&SA&&pushTok&&!pushErr;p.textContent=!NATIVE?"Yalnızca telefonda":!SA?"Kurulmadı":!pushTok?"Kayıt bekleniyor":ok?"Açık":"Hata: "+pushErr;p.className="val "+(ok?"ok":"bad")}}
 $("#sRetry").onclick=()=>{fbErr="";$("#sConn").textContent="⏳ Bağlanıyor…";initFb()};
-$("#setB").onclick=()=>{hdr();setSync();fillIcons();updUi();$("#sErr").textContent="";show("#set")};$("#sClose").onclick=()=>hide("#set");
+$("#setB").onclick=()=>{hdr();setSync();fillIcons();$("#myNm").textContent=meName||nameOf(me)||"";updUi();checkUpdate(false);$("#sErr").textContent="";show("#set")};$("#sClose").onclick=()=>hide("#set");
 $("#sS").onchange=e=>{pref.s=e.target.checked?1:0;savePref()};$("#sV").onchange=e=>{pref.v=e.target.checked?1:0;savePref()};
 $("#sN").onchange=async e=>{pref.n=e.target.checked?1:0;savePref();if(pref.n){await askPerm();saveTok()}else if(db&&me)deleteDoc(doc(db,"tokens",me)).catch(()=>{});connSync()};
+/* ek ayarlar */
+function applyPrefs(){document.body.classList.toggle("lite",!!pref.lite);document.documentElement.dataset.fs=pref.fs}
+const bindPref=(id,k)=>$(id).onchange=e=>{pref[k]=e.target.checked?1:0;savePref();applyPrefs()};
+bindPref("#sFx","lite");bindPref("#sAm","am");bindPref("#sAu","au");
+document.querySelectorAll("#sFs button").forEach(b=>b.onclick=()=>{pref.fs=+b.dataset.v;savePref();applyPrefs();setSync()});
+$("#sTest2").onclick=()=>{toast("📣 Duyuru · Mesaja bak","Deneme",1);if(pref.s)annSound()};
+applyPrefs();
 $("#sOut").onclick=()=>{if(!confirm("Çıkış yapılsın mı?"))return;try{localStorage.removeItem("pr_u")}catch(e){}location.reload()};
 $("#sTest").onclick=()=>{toast("🔔 Deneme","Bildirimler çalışıyor 💖");if(pref.s)beep();if(pref.v)try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}sysNotify("🔔 Deneme","Bildirimler çalışıyor 💖")};
 /* görseli küçült: {src, th} (th = kare küçük resim) */
@@ -429,17 +439,23 @@ function fillIcons(){const b=$("#icL");if(!b)return;b.innerHTML="";const cur=icK
  IM().forEach(m=>{const i=new Image();i.decoding="async";i.loading="lazy";i.alt="";i.src=m.th||m.src;mk(m.id||m.src,i)})}
 document.querySelectorAll("svg.logo").forEach(sv=>{const i=new Image();i.className="logo pic";i.alt="";sv.after(i)});
 /* ---------- güncelleme (GitHub Releases) ---------- */
-const REPO="Ecy25/prenssmgh";let UPD=null;
-function updUi(msg){const st=$("#uStat"),bt=$("#uGo"),v=$("#uVer");if(!st)return;if(v)v.textContent=BUILD?"Sürüm 1."+BUILD:"Geliştirme sürümü";
- st.textContent=msg||(UPD?"Yeni sürüm hazır: "+UPD.tag:"Uygulama güncel");bt.textContent=UPD?"İndir ve kur":"Kontrol et";bt.dataset.m=UPD?"dl":"chk"}
-async function checkUpdate(silent){if(!silent)updUi("Kontrol ediliyor…");
- try{const r=await withTO(http("GET","https://api.github.com/repos/"+REPO+"/releases/latest",{Accept:"application/vnd.github+json"}),10000);
-  const n=parseInt(String(r.tag_name||"").split(".").pop(),10)||0,a=(r.assets||[]).find(x=>/\.apk$/i.test(x.name));
-  UPD=n>BUILD&&a?{n,tag:r.tag_name,url:a.browser_download_url}:null;
-  if(UPD&&silent)toast("🚀 Yeni sürüm var",r.tag_name+" · Ayarlar → Güncelleme");
-  updUi()}
- catch(e){UPD=null;if(!silent)updUi(e&&e.status===404?"Henüz yayınlanmış sürüm yok":"Kontrol edilemedi (internet?)")}}
-$("#uGo").onclick=async()=>{if($("#uGo").dataset.m==="dl"&&UPD){try{await Browser.open({url:UPD.url})}catch(e){window.open(UPD.url,"_system")}}else checkUpdate(false)};
+const REPO="Ecy25/prenssmgh";let UPD=null,updBusy=false;
+async function getText(u){if(NATIVE){const r=await CapacitorHttp.request({method:"GET",url:u,connectTimeout:10000,readTimeout:15000,responseType:"text"});if(r.status>=400)throw new Error("HTTP "+r.status);return typeof r.data==="string"?r.data:JSON.stringify(r.data)}
+ const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}
+async function latestRel(){
+ try{const x=await withTO(getText("https://github.com/"+REPO+"/releases.atom"),12000),m=/\/releases\/tag\/(v?[\d.]+)/.exec(x);
+  if(m)return{tag:m[1],url:"https://github.com/"+REPO+"/releases/download/"+m[1]+"/app-debug.apk"}}catch(e){}
+ const r=await withTO(http("GET","https://api.github.com/repos/"+REPO+"/releases/latest",{Accept:"application/vnd.github+json"}),12000);
+ const a=(r.assets||[]).find(x=>/\.apk$/i.test(x.name));return a?{tag:r.tag_name,url:a.browser_download_url}:null}
+function updUi(msg){const st=$("#uStat"),bt=$("#uGo"),v=$("#uVer");if(!st)return;if(v)v.textContent=BUILD?"1."+BUILD:"geliştirme";
+ st.textContent=msg||(UPD?"Yeni sürüm: "+UPD.tag:"Uygulama güncel");st.classList.toggle("new",!!UPD);bt.textContent=UPD?"İndir":"Kontrol et";bt.dataset.m=UPD?"dl":"chk";bt.disabled=updBusy}
+function upBar(){if(!UPD)return;$("#upT").textContent="Yeni sürüm hazır · "+UPD.tag;$("#upBar").classList.add("on")}
+function updOpen(){if(!UPD)return;Browser.open({url:UPD.url}).catch(()=>window.open(UPD.url,"_system"))}
+async function checkUpdate(silent){if(updBusy)return;updBusy=true;if(!silent)updUi("Kontrol ediliyor…");
+ try{const r=await latestRel(),n=r?parseInt(String(r.tag).split(".").pop(),10)||0:0;
+  UPD=r&&n>BUILD?{n,tag:r.tag,url:r.url}:null;updBusy=false;updUi(r?null:"Henüz yayınlanmış sürüm yok");if(UPD&&silent)upBar()}
+ catch(e){UPD=null;updBusy=false;if(!silent)updUi("Kontrol edilemedi, internetini kontrol et")}}
+$("#uGo").onclick=()=>{$("#uGo").dataset.m==="dl"?updOpen():checkUpdate(false)};$("#upGo").onclick=updOpen;$("#upX").onclick=()=>$("#upBar").classList.remove("on");
 
 /* ---------- geri tuşu (Android) ---------- */
 function back(){
@@ -459,7 +475,7 @@ function login(){const u=nu($("#un").value);if(!u){$("#gerr").textContent="Kulla
  me=u;meName=$("#un").value.trim();try{localStorage.setItem("pr_u",meName)}catch(e){}
  $("#gate").style.cssText="opacity:0;transition:opacity .6s;pointer-events:none";setTimeout(()=>$("#gate").style.display="none",650);
  $("#adm").style.display=isAdm()?"":"none";$("#dmB").style.display="flex";$("#setB").style.display="flex";
- askPerm();startMedia();dmStart();setTimeout(()=>checkUpdate(true),6000)}
+ askPerm();startMedia();dmStart();if(pref.au)setTimeout(()=>checkUpdate(true),6000)}
 $("#enter").onclick=login;$("#un").onkeydown=e=>{if(e.key==="Enter")login()};
 
 /* ---------- başlat ---------- */

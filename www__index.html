@@ -269,27 +269,51 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Quicksand",sans-seri
 #toast{border-radius:14px;border:1px solid var(--line)}
 img.logo.pic{display:none;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 18px rgba(var(--rs),.35)}
 body.hasic svg.logo{display:none}body.hasic img.logo.pic{display:block}.hero img.logo.pic{margin:0 auto 6px}
-#set{align-items:flex-end;padding:0}
-#set .box.sx{max-width:520px;border-radius:24px 24px 0 0;padding:0 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;animation:sheet .28s ease-out}
-@keyframes sheet{from{transform:translateY(40px);opacity:0}}
-.sxh{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:16px 0 10px;background:var(--bg1)}
-.sxh h3{margin:0;font-size:1.25rem;color:var(--ink)}
-.sxx{width:34px;height:34px;border-radius:50%;border:0;background:rgba(var(--rs),.12);color:var(--ink);font-size:.95rem}
-.sxs{margin:18px 4px 8px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
-.sxc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:2px 14px}
-.sx .swr{border-bottom:1px solid var(--line);padding:12px 0;min-height:48px}
-.sx .thm{border-bottom:1px solid var(--line);padding:14px 0}
+/* ===== AYARLAR: ALTIN ===== */
+#set{align-items:flex-end;padding:0;background:rgba(8,6,3,.75)}
+#set .box.sx{--au:#e6c15a;--au3:#f6e3a1;--ln:rgba(230,193,90,.22);--tx:#f3ead2;--mu:rgba(243,234,210,.58);max-width:520px;width:100%;background:linear-gradient(180deg,#1b160c,#100d07);color:var(--tx);border:1px solid var(--ln);border-bottom:0;border-radius:22px 22px 0 0;padding:0 16px calc(20px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;overscroll-behavior:contain;animation:sheet .22s ease-out;box-shadow:0 -10px 40px rgba(0,0,0,.5),0 -1px 0 rgba(246,227,161,.35)}
+@keyframes sheet{from{transform:translateY(32px);opacity:0}}
+.sxh{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:18px 0 10px;background:#1b160c}
+.sxh h3{margin:0;font-size:1.3rem;font-weight:700;letter-spacing:.02em;background:linear-gradient(135deg,var(--au3),var(--au) 60%,#c99a2e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sxx{width:34px;height:34px;border-radius:50%;border:1px solid var(--ln);background:transparent;color:var(--au);font-size:.9rem}
+.sxs{margin:22px 4px 8px;font-size:.7rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--au)}
+.sxc{background:#1f1a10;border:1px solid var(--ln);border-radius:14px;padding:0 14px}
+.sx .swr,.sx .thm{display:flex;border-bottom:1px solid rgba(230,193,90,.12)}
+.sx .swr{align-items:center;justify-content:space-between;gap:12px;padding:12px 0;min-height:52px}
+.sx .thm{flex-direction:column;padding:14px 0}
 .sxc>:last-child{border-bottom:0}
-.sx .grow{flex:1;min-width:0}.sx .grow b,.sx .thm>b{display:block;font-size:.95rem;font-weight:600}
-.sx small{display:block;font-size:.78rem;opacity:.65;font-weight:400;margin-top:2px}
-.sx input.tgl{-webkit-appearance:none;appearance:none;width:46px;height:28px;border-radius:999px;background:rgba(120,120,120,.35);position:relative;transform:none;margin:0;flex:none;transition:background .2s}
-.sx input.tgl:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
-.sx input.tgl:checked{background:var(--rose)}.sx input.tgl:checked:before{transform:translateX(18px)}
-#icL{display:flex;gap:10px;overflow-x:auto;padding:10px 4px 6px;scrollbar-width:none}#icL::-webkit-scrollbar{display:none}
-.icb{flex:none;width:52px;height:52px;border-radius:50%;border:2px solid transparent;padding:0;background:rgba(var(--rs),.12);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:1.4rem}
+.sx .grow{flex:1;min-width:0}.sx b{display:block;font-size:.95rem;font-weight:600;color:var(--tx)}.sx .thm>b{margin-bottom:10px}
+.sx small{display:block;font-size:.78rem;color:var(--mu);font-weight:400;margin-top:2px}
+.sx small.new{color:var(--au3);font-weight:600}
+.sx .val,.sx .val2{font-size:.85rem;color:var(--mu)}
+.sx .val:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#7a7260;margin-right:7px}
+.sx .val.ok:before{background:#6fcf7f}.sx .val.bad:before{background:#e0675a}
+.sx .btn{background:linear-gradient(135deg,#f3dc8c,#d9ab3a 55%,#b98418);color:#2a1d02;border:0;border-radius:10px;font-weight:700;box-shadow:inset 0 0 0 1px rgba(255,236,170,.5),0 4px 14px rgba(217,171,58,.3)}
+.sx .btn.ghost{background:transparent;color:var(--au);border:1px solid rgba(230,193,90,.5);box-shadow:none}
+.sx .btn:disabled{opacity:.55}
+.sx .err{color:#e0675a;font-size:.8rem;margin:8px 4px 0}
+.sx .seg{display:flex;gap:4px;background:#100d07;border:1px solid var(--ln);border-radius:10px;padding:3px}
+#set .seg button{flex:1;border:0;background:transparent;color:var(--mu);border-radius:8px;padding:8px 4px;font-weight:600;font-size:.82rem}
+#set .seg button.on{background:linear-gradient(135deg,#f3dc8c,#c99a2e);color:#2a1d02}
+#set #thP button.on{border-color:var(--au3);box-shadow:0 0 0 2px rgba(230,193,90,.4)}
+.sx input.tgl{-webkit-appearance:none;appearance:none;width:46px;height:28px;border-radius:999px;background:#3a3322;border:1px solid var(--ln);position:relative;transform:none;margin:0;flex:none;transition:background .2s}
+.sx input.tgl:before{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#cfc6ad;transition:transform .2s,background .2s}
+.sx input.tgl:checked{background:linear-gradient(135deg,#f3dc8c,#c99a2e);border-color:transparent}.sx input.tgl:checked:before{transform:translateX(18px);background:#2a1d02}
+#icL{display:flex;gap:10px;overflow-x:auto;padding:2px 4px 6px;scrollbar-width:none}#icL::-webkit-scrollbar{display:none}
+.icb{flex:none;width:52px;height:52px;border-radius:50%;border:2px solid transparent;padding:0;background:#2a2314;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:1.4rem}
 .icb img{width:100%;height:100%;object-fit:cover;display:block}
-.icb.on{border-color:var(--rose);box-shadow:0 0 0 2px var(--bg1),0 0 0 4px var(--rose)}
-.sxf{margin:18px 0 6px;display:flex;justify-content:center}.sxn{font-size:.75rem;opacity:.6;text-align:center;margin:8px 8px 4px}
+.icb.on{border-color:var(--au3);box-shadow:0 0 0 2px #1f1a10,0 0 0 4px var(--au)}
+.sxf{margin:20px 0 4px;display:flex;justify-content:center}
+#upBar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translate(-50%,-150%);z-index:95;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(92vw,440px);padding:10px 10px 10px 16px;border-radius:14px;background:linear-gradient(135deg,#f3dc8c,#d9ab3a 60%,#b98418);color:#2a1d02;font-weight:600;font-size:.9rem;box-shadow:0 8px 28px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.4);transition:transform .3s}
+#upBar.on{transform:translate(-50%,0)}#upBar span{flex:1}
+#upBar button{border:0;border-radius:9px;padding:7px 12px;font-weight:700;background:#2a1d02;color:#f3dc8c}#upBar #upX{background:transparent;color:#2a1d02;padding:7px}
+/* kararlılık */
+body.lite *,body.lite *:before,body.lite *:after{animation:none!important;transition-duration:.01s!important}
+body.lite #hearts,body.lite #bgi{display:none}
+html[data-fs="0"] .dmb{font-size:.85rem}html[data-fs="2"] .dmb{font-size:1.1rem}
+#dmB:before{display:none}
+#dm .hd:after{animation:shine 1.8s ease-out 1}
+.dmb.an:after{animation-iteration-count:3}
 /* ===== MESAJLAR: ALTIN / PARLAK TEMA ===== */
 #dm{background:radial-gradient(120% 55% at 50% 0%,rgba(255,214,102,.4),transparent 62%),radial-gradient(90% 50% at 100% 100%,rgba(255,79,139,.16),transparent 60%),var(--bg1);box-shadow:0 20px 60px rgba(0,0,0,.4),0 0 44px rgba(245,185,66,.5)}
 #dmMsgs{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%23f5b942' fill-opacity='.4'%3E%3Cpath d='M20 18l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'/%3E%3Cpath d='M82 70l1.6 4.8 4.8 1.6-4.8 1.6L82 83l-1.6-5-4.8-1.6 4.8-1.6z'/%3E%3C/g%3E%3Cpath d='M92 22c-3-2-6 1-4 3l4 4 4-4c2-2-1-5-4-3z' fill='%23ff4f8b' fill-opacity='.2'/%3E%3Ccircle cx='50' cy='102' r='1.8' fill='%23f5b942' fill-opacity='.5'/%3E%3Ccircle cx='104' cy='56' r='1.3' fill='%23f5b942' fill-opacity='.4'/%3E%3C/svg%3E") ,linear-gradient(180deg,rgba(255,240,190,.28),rgba(255,214,102,.08));background-size:120px 120px,auto;gap:6px;scrollbar-width:thin;scrollbar-color:#f5b942 transparent}
@@ -341,24 +365,36 @@ body.hasic svg.logo{display:none}body.hasic img.logo.pic{display:block}.hero img
 <div class="modal" id="set"><div class="box sx">
 <div class="sxh"><h3>Ayarlar</h3><button class="sxx" id="sClose" aria-label="Kapat">✕</button></div>
 <div class="sxs">Profil</div>
-<div class="sxc"><div class="swr"><div id="myAv"></div><span class="grow"><b>Profil fotoğrafı</b><small>Mesajlarda görünür</small></span><label class="btn sm ghost" for="fPic" style="margin:0">Değiştir</label><input type="file" id="fPic" accept="image/*" style="display:none"></div></div>
+<div class="sxc"><div class="swr"><div id="myAv"></div><span class="grow"><b id="myNm"></b></span><label class="btn sm ghost" for="fPic">Fotoğraf</label><input type="file" id="fPic" accept="image/*" style="display:none"></div></div>
 <div class="sxs">Görünüm</div>
-<div class="sxc"><div class="thm"><b>Renk teması</b><div id="thP"></div><div id="thM"><button data-m="auto">Otomatik</button><button data-m="light">Açık</button><button data-m="dark">Koyu</button></div></div>
-<div class="thm"><b>Üst simge</b><small>Giriş ve ana sayfadaki simge; fotoğraflarından birini seç</small><div id="icL"></div></div></div>
+<div class="sxc">
+<div class="thm"><b>Renk</b><div id="thP"></div></div>
+<div class="thm"><b>Mod</b><div id="thM" class="seg"><button data-m="auto">Otomatik</button><button data-m="light">Açık</button><button data-m="dark">Koyu</button></div></div>
+<div class="thm"><b>Üst simge</b><div id="icL"></div></div>
+<div class="thm"><b>Mesaj yazı boyutu</b><div id="sFs" class="seg"><button data-v="0">Küçük</button><button data-v="1">Normal</button><button data-v="2">Büyük</button></div></div>
+<label class="swr" for="sFx"><span class="grow"><b>Hafif mod</b><small>Animasyonları kapatır</small></span><input type="checkbox" id="sFx" class="tgl"></label>
+</div>
 <div class="sxs">Bildirimler</div>
 <div class="sxc">
-<label class="swr" for="sN"><span class="grow"><b>Bildirimler</b><small>Yeni mesaj ve duyurular</small></span><input type="checkbox" id="sN" class="tgl"></label>
-<label class="swr" for="sS"><span class="grow"><b>Bildirim sesi</b></span><input type="checkbox" id="sS" class="tgl"></label>
+<label class="swr" for="sN"><span class="grow"><b>Bildirimler</b></span><input type="checkbox" id="sN" class="tgl"></label>
+<label class="swr" for="sS"><span class="grow"><b>Ses</b></span><input type="checkbox" id="sS" class="tgl"></label>
 <label class="swr" for="sV"><span class="grow"><b>Titreşim</b></span><input type="checkbox" id="sV" class="tgl"></label>
-<div class="swr"><span class="grow"><b>Deneme</b><small>Bildirimlerin çalıştığını kontrol et</small></span><button class="btn sm" id="sTest">Dene</button></div></div>
-<div class="sxs">Bağlantı</div>
-<div class="sxc"><div class="swr"><span id="sConn" class="grow" style="font-size:.88rem">…</span><button class="btn sm ghost" id="sRetry" style="display:none">Yeniden dene</button></div><div class="swr"><span id="sPush" class="grow" style="font-size:.85rem"></span></div></div>
-<div class="err" id="sErr" style="margin-top:8px"></div>
+<div class="swr"><span class="grow"><b>Kapalıyken bildirim</b></span><span class="val" id="sPush"></span></div>
+<div class="swr"><span class="grow"><b>Test</b></span><button class="btn sm ghost" id="sTest">Mesaj</button><button class="btn sm ghost" id="sTest2">Duyuru</button></div>
+</div>
+<div class="sxs">Müzik</div>
+<div class="sxc"><label class="swr" for="sAm"><span class="grow"><b>Açılışta otomatik çal</b></span><input type="checkbox" id="sAm" class="tgl"></label></div>
 <div class="sxs">Uygulama</div>
-<div class="sxc"><div class="swr"><span class="grow"><b>Sürüm</b><small id="uVer"></small></span></div><div class="swr"><span class="grow"><b>Güncelleme</b><small id="uStat">Kontrol edilmedi</small></span><button class="btn sm" id="uGo" data-m="chk">Kontrol et</button></div></div>
+<div class="sxc">
+<div class="swr"><span class="grow"><b>Sürüm</b></span><span class="val2" id="uVer"></span></div>
+<div class="swr"><span class="grow"><b>Güncelleme</b><small id="uStat">…</small></span><button class="btn sm" id="uGo" data-m="chk">Kontrol et</button></div>
+<label class="swr" for="sAu"><span class="grow"><b>Açılışta otomatik kontrol</b></span><input type="checkbox" id="sAu" class="tgl"></label>
+<div class="swr"><span class="grow"><b>Sunucu</b></span><span class="val" id="sConn">…</span><button class="btn sm ghost" id="sRetry" style="display:none">Yeniden dene</button></div>
+</div>
+<div class="err" id="sErr"></div>
 <div class="sxf"><button class="btn sm ghost" id="sOut">Çıkış yap</button></div>
-<p class="sxn">Uygulama kapalıyken bildirim için yönetimden bildirim anahtarı yüklenmiş olmalı.</p>
 </div></div>
+<div id="upBar"><span id="upT"></span><button id="upGo">Güncelle</button><button id="upX" aria-label="Kapat">✕</button></div>
 <div class="modal" id="panel"><div class="box"><h3>👑 Yönetim</h3>
 <div class="tabs"><button class="on" data-t="t1">Genel</button><button data-t="t2">Fotoğraflar</button><button data-t="t4">Şarkılar</button><button data-t="t3">Fal</button><button data-t="t6">Kullanıcılar</button><button data-t="t7">🔔 Bildirim</button></div>
 <div class="tp on" id="t1"><label>Sevgilinin adı</label><input id="fName"><label>Ana mesaj</label><textarea id="fMsg" rows="3"></textarea><label>Birlikte başlangıç tarihi</label><input type="date" id="fDate"><label>Notlar (her satır bir not)</label><textarea id="fNotes" rows="5"></textarea></div>
