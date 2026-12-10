@@ -20,8 +20,11 @@
 - Uygulama içine gömülü şarkı (`www/media/song1.mp3`) olduğu gibi çalışır.
 - Çalışmazsa ⚙️ Ayarlar'daki "Sunucuya bağlı" satırı sebebi yazar (ör. Anonim giriş kapalı, kurallar yayınlanmamış).
 
-## Kapalıyken bildirim (isteğe bağlı)
-Uygulama arka plandayken bildirim zaten gelir. Tamamen kapalıyken gelmesi için Firebase **Blaze** planı + `functions` klasörünün yayınlanması gerekir (`firebase deploy --only functions`), sonra `www/media.json` içinde `"push": true` yap.
+## Kapalıyken bildirim
+Ücretsiz, Blaze planı gerekmez. Bir kez: Firebase → ⚙️ Proje ayarları → **Hizmet hesapları** → **Yeni özel anahtar oluştur**. İnen .json dosyasını uygulamada `ecy2525` ile ♛ → **Yönetim → 🔔 Bildirim** sekmesinden seç. Bu dosyayı GitHub'a yükleme.
+
+## Canlı radyo
+Üstteki oynatıcıda 📻 butonu → hazır Türk radyoları + arama. Bulduğun radyoyu 🤍 ile ikinizin listesine ekleyebilirsin. Varsayılan liste `www/media.json` içindeki `radios`.
 
 ## Not
 Giriş yalnızca kullanıcı adıyla; Firebase kuralları "giriş yapmış herkes" içindir. Uygulamayı herkese dağıtma.

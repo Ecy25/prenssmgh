@@ -1,10 +1,10 @@
-import {Capacitor} from "@capacitor/core";
+import {Capacitor,CapacitorHttp} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {PushNotifications} from "@capacitor/push-notifications";
 import {LocalNotifications} from "@capacitor/local-notifications";
 import {initializeApp,getApps,getApp} from "firebase/app";
 import {getAuth,signInAnonymously} from "firebase/auth";
-import {getFirestore,initializeFirestore,persistentLocalCache,persistentSingleTabManager,enableNetwork,collection,doc,setDoc,addDoc,deleteDoc,updateDoc,deleteField,getDoc,onSnapshot,query,orderBy,limit} from "firebase/firestore";
+import {getFirestore,initializeFirestore,persistentLocalCache,persistentSingleTabManager,enableNetwork,collection,doc,setDoc,addDoc,deleteDoc,updateDoc,deleteField,getDoc,getDocs,onSnapshot,query,orderBy,limit} from "firebase/firestore";
 import FB from "./fbconfig.js";
 
 const $=s=>document.querySelector(s);
@@ -25,6 +25,27 @@ const pref={n:1,s:1,v:1};try{Object.assign(pref,JSON.parse(localStorage.getItem(
 const savePref=()=>{try{localStorage.setItem("pr_pref",JSON.stringify(pref))}catch(e){}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const kb=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.round(n/1024)+" KB";
+
+/* ---------- tema ---------- */
+const TH={pal:"pembe",mode:"auto"};try{Object.assign(TH,JSON.parse(localStorage.getItem("pr_theme")||"{}"))}catch(e){}
+const PALS=[["pembe","Pembe","#ff4f8b","#ffd6e8"],["lav","Lavanta","#a26bff","#e2d4ff"],["seftali","Şeftali","#ff7a59","#ffd9c4"],["okyanus","Okyanus","#3aa0ff","#cfe8ff"]];
+function applyTheme(){const r=document.documentElement;r.dataset.pal=TH.pal;if(TH.mode==="auto")delete r.dataset.theme;else r.dataset.theme=TH.mode;
+ try{localStorage.setItem("pr_theme",JSON.stringify(TH))}catch(e){}
+ document.querySelectorAll("#thP button").forEach(b=>b.classList.toggle("on",b.dataset.p===TH.pal));
+ document.querySelectorAll("#thM button").forEach(b=>b.classList.toggle("on",b.dataset.m===TH.mode))}
+PALS.forEach(([k,n,a,b])=>{const x=document.createElement("button");x.dataset.p=k;x.title=n;x.style.background=`linear-gradient(135deg,${a},${b})`;const s=document.createElement("span");s.textContent=n;x.appendChild(s);x.onclick=()=>{TH.pal=k;applyTheme()};$("#thP").appendChild(x)});
+document.querySelectorAll("#thM button").forEach(b=>b.onclick=()=>{TH.mode=b.dataset.m;applyTheme()});
+applyTheme();
+
+/* ---------- yerel HTTP (CORS'suz) ---------- */
+async function http(method,url,headers,data){
+ if(NATIVE){const r=await CapacitorHttp.request({method,url,headers:headers||{},data,connectTimeout:10000,readTimeout:15000});
+  let d=r.data;if(typeof d==="string"){try{d=JSON.parse(d)}catch(e){}}
+  if(r.status>=400){const e=new Error((d&&d.error&&(d.error.status||d.error.message||d.error))||("HTTP "+r.status));e.status=r.status;throw e}return d}
+ const isForm=/urlencoded/.test((headers||{})["Content-Type"]||"");
+ const r=await fetch(url,{method,headers,body:data==null?undefined:isForm?new URLSearchParams(data):JSON.stringify(data)});
+ const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error((d.error&&(d.error.status||d.error.message||d.error))||("HTTP "+r.status));e.status=r.status;throw e}return d}
+const withTO=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error("zaman aşımı")),ms))]);
 
 /* ---------- Firebase hata metni ---------- */
 function fbMsg(){if(fbReady)return"";const c=fbErr||"";
@@ -108,30 +129,71 @@ async function upSong(f,pg){
  catch(e){for(let i=0;i<n;i++)deleteDoc(doc(db,"songs",id,"chunks",String(i))).catch(()=>{});throw e}}
 async function delSong(m){await deleteDoc(doc(db,"songs",m.id));if(m.n)for(let i=0;i<m.n;i++)deleteDoc(doc(db,"songs",m.id,"chunks",String(i))).catch(()=>{});idb("del",m.id);const u=blobUrl.get(m.id);if(u){blobUrl.delete(m.id)}}
 
-/* ---------- medya oynatıcı ---------- */
+/* ---------- medya oynatıcı (şarkılar + canlı radyo) ---------- */
 const med=$("#med");med.preload="metadata";
-let qi=0,curId="",shuf=false,rep=false,errN=0,started=false,lt=0,seeking=false;
+let qi=0,curId="",shuf=false,rep=false,errN=0,started=false,lt=0,seeking=false,mode="song",curRad=null,RD=[],RB=null,rbQ="",rbBusy=false,ptab="s";
 const SG=()=>CFG.songs.map((s,i)=>({...s,id:"s"+i})).concat(UP);
+const RADS=()=>(CFG.radios||[]).map((r,i)=>({...r,id:"r"+i,def:1})).concat(RD);
 function setPP(on){$("#pPlay").textContent=on?"⏸":"▶";$("#pl").classList.toggle("pp",on)}
-async function load(i,play=true){const L=SG();if(!L.length)return;qi=(i+L.length)%L.length;const m=L[qi],my=++lt;curId=m.id;
- $("#plT").textContent=m.t||"Şarkı "+(qi+1);const sub=(qi+1)+" / "+L.length+(m.k==="video"?" · video":"");$("#plS").textContent=sub;plist();
+function setMeta(t,a){try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:a})}catch(e){}}
+function setMode(m){mode=m;$("#pl").classList.toggle("live",m==="radio")}
+async function load(i,play=true){const L=SG();if(!L.length)return;setMode("song");qi=(i+L.length)%L.length;const m=L[qi],my=++lt;curId=m.id;curRad=null;
+ $("#plT").textContent=m.t||"Şarkı "+(qi+1);const sub=(qi+1)+" / "+L.length+(m.k==="video"?" · video":"");$("#plS").textContent=sub;plist();rlist();
  let src;try{if(!m.src&&!m.url&&!blobUrl.has(m.id))$("#plS").textContent="Yükleniyor… ⏳";src=await songSrc(m)}catch(e){if(my!==lt)return;$("#plS").textContent="Yüklenemedi (internet?)";setPP(false);return}
  if(my!==lt)return;$("#plS").textContent=sub;med.classList.toggle("vid",m.k==="video");med.src=src;
- if(play)med.play().catch(()=>setPP(false));
- try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:m.t||"Şarkı",artist:"Prensesimm"})}catch(e){}}
-function next(d=1){const L=SG();if(!L.length)return;load(shuf&&L.length>1?(qi+1+Math.random()*(L.length-1)|0):qi+d)}
-function plist(){const p=$("#pList");p.innerHTML="";SG().forEach((m,i)=>{const d=document.createElement("div");d.className="it"+(i===qi?" on":"");const s=document.createElement("span");s.textContent=(i+1)+". "+(m.t||"Şarkı");d.append(m.k==="video"?"🎬":"🎵",s);d.onclick=()=>load(i);p.appendChild(d)})}
-function startMedia(){if(started||!SG().length)return;started=true;$("#pl").style.display="block";med.volume=.7;load(0)}
-function songsChanged(){const L=SG();if(started){const k=L.findIndex(x=>x.id===curId);if(k>=0)qi=k;if(L.length){plist();$("#plS").textContent=(qi+1)+" / "+L.length}else{$("#pl").style.display="none";med.pause()}}else if(me)startMedia();if($("#panel").style.display==="flex")fillSongs()}
+ if(play)med.play().catch(()=>setPP(false));setMeta(m.t||"Şarkı","Prensesimm")}
+const liveSub=r=>"CANLI"+(r.g?" · "+r.g:"");
+function playRadio(r){const my=++lt;setMode("radio");curRad=r;curId="";errN=0;
+ $("#plT").textContent=r.t;$("#plS").textContent="⏳ Bağlanıyor…";med.classList.remove("vid");med.src=r.url;
+ med.play().catch(e=>{if(my===lt&&e&&e.name!=="AbortError"){$("#plS").textContent="⚠ Bu radyo şu an çalınamıyor";setPP(false)}});
+ setMeta(r.t,"📻 Canlı radyo");plist();rlist()}
+function next(d=1){if(mode==="radio"){const L=RADS();if(!L.length)return;const k=L.findIndex(x=>x.url===(curRad||{}).url);return playRadio(L[((k<0?0:k+d)%L.length+L.length)%L.length])}
+ const L=SG();if(!L.length)return;load(shuf&&L.length>1?(qi+1+Math.random()*(L.length-1)|0):qi+d)}
+function plist(){const p=$("#pList");p.innerHTML="";const L=SG();if(!L.length){p.innerHTML='<p class="empty">Henüz şarkı yok.</p>';return}
+ L.forEach((m,i)=>{const d=document.createElement("div");d.className="it"+(mode==="song"&&i===qi?" on":"");const s=document.createElement("span");s.textContent=(i+1)+". "+(m.t||"Şarkı");d.append(m.k==="video"?"🎬":"🎵",s);d.onclick=()=>load(i);p.appendChild(d)})}
+/* radyo listesi */
+function radEl(r,fav){const d=document.createElement("div");d.className="it rd"+(curRad&&curRad.url===r.url?" on":"");
+ const ic=document.createElement("div");ic.className="ri";if(r.fav){const im=new Image();im.referrerPolicy="no-referrer";im.loading="lazy";im.src=r.fav;im.onerror=()=>{im.remove();ic.textContent="📻"};ic.appendChild(im)}else ic.textContent="📻";
+ const tx=document.createElement("span");const b=document.createElement("b");b.textContent=r.t;const sm=document.createElement("small");sm.textContent=r.g||"";tx.append(b,sm);
+ d.append(ic,tx);if(curRad&&curRad.url===r.url){const l=document.createElement("i");l.className="lv";d.appendChild(l)}
+ const has=RADS().some(x=>x.url===r.url);
+ if(fav&&!r.def&&(isAdm()||r.by===me)){const x=document.createElement("button");x.className="st";x.textContent="✕";x.title="Listeden çıkar";x.onclick=async e=>{e.stopPropagation();if(!confirm(r.t+" listeden çıkarılsın mı?"))return;try{await deleteDoc(doc(db,"radios",r.id))}catch(y){toast("⚠ Silinemedi","")}};d.appendChild(x)}
+ if(!fav){const x=document.createElement("button");x.className="st";x.textContent=has?"💖":"🤍";x.title="Bizim radyolarımıza ekle";x.onclick=async e=>{e.stopPropagation();if(has)return;if(!fbReady)return toast("İnternet gerekli",fbMsg());
+  try{await setDoc(doc(db,"radios",uid()),{t:r.t.slice(0,60),url:r.url,g:(r.g||"").slice(0,40),fav:r.fav||"",ts:Date.now(),by:me});toast("💖 Eklendi",r.t+" artık ikinizin listesinde")}catch(y){toast("⚠ Eklenemedi",y.code||"")}};d.appendChild(x)}
+ d.onclick=()=>playRadio(r);return d}
+function rlist(){const box=$("#rList");if(!box)return;box.innerHTML="";
+ const h1=document.createElement("div");h1.className="rh";h1.textContent="💖 Bizim radyolarımız";box.appendChild(h1);
+ RADS().forEach(r=>box.appendChild(radEl(r,true)));
+ const h2=document.createElement("div");h2.className="rh";h2.textContent=rbQ?"🔍 “"+rbQ+"” sonuçları":"🇹🇷 Türkiye'de en çok dinlenenler";box.appendChild(h2);
+ if(rbBusy){const p=document.createElement("p");p.className="empty";p.textContent="Radyolar yükleniyor… ⏳";box.appendChild(p);return}
+ if(RB===null){const p=document.createElement("p");p.className="empty";p.textContent="Liste alınamadı. İnternetini kontrol edip tekrar ara.";box.appendChild(p);return}
+ if(!RB.length){const p=document.createElement("p");p.className="empty";p.textContent="Sonuç yok 🙈";box.appendChild(p);return}
+ RB.forEach(r=>box.appendChild(radEl(r,false)))}
+const RBH=["de1","nl1","at1","de2","fi1"].map(h=>"https://"+h+".api.radio-browser.info");
+async function rbLoad(q){rbQ=q||"";rbBusy=true;rlist();
+ const p="/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=40&"+(rbQ?"name="+encodeURIComponent(rbQ):"countrycode=TR");
+ let out=null;for(const h of RBH){try{const d=await withTO(http("GET",h+p,{"User-Agent":"Prensesimm/1.0"}),9000);if(Array.isArray(d)){out=d;break}}catch(e){}}
+ const seen=new Set();RB=out&&out.map(s=>({t:(s.name||"").trim(),url:s.url_resolved||s.url,fav:/^https:/.test(s.favicon||"")?s.favicon:"",g:[s.codec,s.bitrate?s.bitrate+" kbps":"",(s.tags||"").split(",")[0]].filter(Boolean).join(" · ")}))
+  .filter(s=>s.t&&/^https?:/.test(s.url)&&!seen.has(s.url)&&seen.add(s.url));
+ rbBusy=false;rlist()}
+function setPtab(t){ptab=t;document.querySelectorAll("#ptab button").forEach(b=>b.classList.toggle("on",b.dataset.p===t));$("#pList").hidden=t!=="s";$("#rBox").hidden=t!=="r";if(t==="r"){rlist();if(RB===null&&!rbBusy)rbLoad("")}}
+document.querySelectorAll("#ptab button").forEach(b=>b.onclick=()=>setPtab(b.dataset.p));
+$("#rGo").onclick=()=>rbLoad($("#rQ").value.trim());$("#rQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#rGo").click()}};
+$("#pRadio").onclick=()=>{if(!$("#pl").classList.contains("open"))$("#pOpen").click();setPtab("r")};
+function startMedia(){if(started)return;started=true;$("#pl").style.display="block";med.volume=.7;plist();if(SG().length)load(0)}
+function songsChanged(){const L=SG();if(started){const k=L.findIndex(x=>x.id===curId);if(k>=0)qi=k;plist();if(mode==="song"&&L.length)$("#plS").textContent=(qi+1)+" / "+L.length;else if(mode==="song"&&!L.length)med.pause()}else if(me)startMedia();if($("#panel").style.display==="flex")fillSongs()}
 med.onplay=()=>setPP(true);med.onpause=()=>setPP(false);
-med.onended=()=>{if(rep){med.currentTime=0;med.play()}else next()};
-med.onerror=()=>{if(!med.getAttribute("src"))return;if(++errN<SG().length)next();else setPP(false)};med.onloadeddata=()=>errN=0;
-med.ontimeupdate=()=>{if(!$("#pl").classList.contains("open")||seeking)return;$("#pCur").textContent=fmt(med.currentTime);$("#pDur").textContent=fmt(med.duration);if(med.duration)$("#pSeek").value=med.currentTime/med.duration*1000};
+med.onplaying=()=>{if(mode==="radio"&&curRad)$("#plS").textContent=liveSub(curRad)};
+med.onwaiting=()=>{if(mode==="radio")$("#plS").textContent="⏳ Arabelleğe alınıyor…"};
+med.onended=()=>{if(mode==="radio"){if(curRad)setTimeout(()=>{if(mode==="radio"&&curRad)playRadio(curRad)},1500);return}if(rep){med.currentTime=0;med.play()}else next()};
+med.onerror=()=>{if(!med.getAttribute("src"))return;if(mode==="radio"){$("#plS").textContent="⚠ Bu radyo şu an çalınamıyor";setPP(false);return}if(++errN<SG().length)next();else setPP(false)};med.onloadeddata=()=>errN=0;
+med.ontimeupdate=()=>{if(mode==="radio"||!$("#pl").classList.contains("open")||seeking)return;$("#pCur").textContent=fmt(med.currentTime);$("#pDur").textContent=fmt(med.duration);if(med.duration)$("#pSeek").value=med.currentTime/med.duration*1000};
 $("#pSeek").onpointerdown=()=>seeking=true;$("#pSeek").onpointerup=()=>seeking=false;
-$("#pSeek").oninput=e=>{if(med.duration){med.currentTime=e.target.value/1000*med.duration;$("#pCur").textContent=fmt(med.currentTime)}};
+$("#pSeek").oninput=e=>{if(med.duration&&isFinite(med.duration)){med.currentTime=e.target.value/1000*med.duration;$("#pCur").textContent=fmt(med.currentTime)}};
 $("#pVol").oninput=e=>med.volume=e.target.value/100;
-$("#pPlay").onclick=()=>{if(!med.getAttribute("src"))return load(qi);med.paused?med.play().catch(()=>{}):med.pause()};
-$("#pNext").onclick=()=>next(1);$("#pPrev").onclick=()=>{if(med.currentTime>3)med.currentTime=0;else next(-1)};
+$("#pPlay").onclick=()=>{if(!med.getAttribute("src")){if(SG().length)return load(qi);return $("#pRadio").click()}
+ if(mode==="radio"&&curRad){if(med.paused)playRadio(curRad);else{med.pause()}return}med.paused?med.play().catch(()=>{}):med.pause()};
+$("#pNext").onclick=()=>next(1);$("#pPrev").onclick=()=>{if(mode==="song"&&med.currentTime>3)med.currentTime=0;else next(-1)};
 $("#pOpen").onclick=()=>{const o=$("#pl").classList.toggle("open");$("#pOpen").textContent=o?"⌃":"⌄";if(o)med.ontimeupdate()};
 $("#pShuf").onclick=e=>{shuf=!shuf;e.currentTarget.classList.toggle("on",shuf)};$("#pRep").onclick=e=>{rep=!rep;e.currentTarget.classList.toggle("on",rep)};
 try{if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("nexttrack",()=>next(1));navigator.mediaSession.setActionHandler("previoustrack",()=>next(-1))}}catch(e){}
@@ -147,12 +209,40 @@ function resume(){ping();markRead();if(!fbReady)initFb()}
 function beep(){try{bc=bc||new (window.AudioContext||window.webkitAudioContext)();bc.resume();[880,1320].forEach((f,i)=>{const o=bc.createOscillator(),g=bc.createGain(),t=bc.currentTime+i*.14;o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.2,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g).connect(bc.destination);o.start(t);o.stop(t+.3)})}catch(e){}}
 function toast(t,b){const el=$("#toast");el.innerHTML="";const x=document.createElement("b");x.textContent=t;const y=document.createElement("span");y.textContent=b;el.append(x,y);el.classList.add("on");clearTimeout(tT);tT=setTimeout(()=>el.classList.remove("on"),4500)}
 $("#toast").onclick=()=>{$("#toast").classList.remove("on");openDM()};
-async function sysNotify(t,b){try{if(NATIVE)await LocalNotifications.schedule({notifications:[{id:Date.now()%2147483000,title:t,body:b}]});else if("Notification" in window&&Notification.permission==="granted")new Notification(t,{body:b})}catch(e){}}
+async function sysNotify(t,b){try{if(NATIVE)await LocalNotifications.schedule({notifications:[{id:Date.now()%2147483000,title:t,body:b,channelId:"msg",smallIcon:"ic_stat_heart",iconColor:"#FF4F8B"}]});else if("Notification" in window&&Notification.permission==="granted")new Notification(t,{body:b})}catch(e){}}
+const pushOn=()=>NATIVE&&!!SA&&!!pushTok&&!!pref.n;
 function notify(t,b){toast(t,b);if(pref.s)beep();if(pref.v)try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}
- if(!active&&pref.n&&!(NATIVE&&CFG.push))sysNotify(t,b)}
-async function askPerm(){try{if(NATIVE){await LocalNotifications.requestPermissions();if(CFG.push){const p=await PushNotifications.requestPermissions();if(p.receive==="granted"){await PushNotifications.register()}}}
+ if(!active&&pref.n&&!pushOn())sysNotify(t,b)}
+async function askPerm(){try{if(NATIVE){await LocalNotifications.requestPermissions();const p=await PushNotifications.requestPermissions();if(p.receive==="granted")await PushNotifications.register()}
  else if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission()}catch(e){}}
-if(NATIVE)PushNotifications.addListener("registration",t=>{if(db&&me)setDoc(doc(db,"tokens",me),{token:t.value,ts:Date.now()}).catch(()=>{})});
+
+/* ---------- kapalıyken bildirim (Firebase Cloud Messaging) ---------- */
+let SA=null,gt=null,pushTok="",pushErr="",openDmLater=false;
+function saveTok(){if(db&&fbReady&&me&&pushTok&&pref.n)setDoc(doc(db,"tokens",me),{token:pushTok,ts:Date.now()}).catch(()=>{})}
+if(NATIVE){
+ const ch={id:"msg",name:"Mesajlar",description:"Yeni mesaj ve duyurular",importance:5,visibility:1,vibration:true,lights:true,lightColor:"#FF4F8B"};
+ PushNotifications.createChannel(ch).catch(()=>{});LocalNotifications.createChannel(ch).catch(()=>{});
+ PushNotifications.addListener("registration",t=>{pushTok=t.value;saveTok()});
+ PushNotifications.addListener("registrationError",e=>{pushErr=(e&&e.error)||"kayıt hatası"});
+ PushNotifications.addListener("pushNotificationActionPerformed",()=>{if(me&&S)openDM();else openDmLater=true});
+ LocalNotifications.addListener("localNotificationActionPerformed",()=>{if(me&&S)openDM();else openDmLater=true});
+}
+const b64u=s=>btoa(s).replace(/=+$/,"").replace(/\+/g,"-").replace(/\//g,"_");
+const encJ=o=>b64u(unescape(encodeURIComponent(JSON.stringify(o))));
+async function gToken(){if(gt&&gt.k===SA.email&&gt.exp>Date.now()+6e4)return gt.t;
+ const der=Uint8Array.from(atob(SA.key.replace(/-----[^-]+-----/g,"").replace(/\s+/g,"")),c=>c.charCodeAt(0));
+ const k=await crypto.subtle.importKey("pkcs8",der,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
+ const now=Math.floor(Date.now()/1000),un=encJ({alg:"RS256",typ:"JWT"})+"."+encJ({iss:SA.email,scope:"https://www.googleapis.com/auth/firebase.messaging",aud:"https://oauth2.googleapis.com/token",iat:now,exp:now+3600});
+ const sig=b64u(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5",k,new TextEncoder().encode(un)))));
+ const r=await http("POST","https://oauth2.googleapis.com/token",{"Content-Type":"application/x-www-form-urlencoded"},{grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:un+"."+sig});
+ if(!r||!r.access_token)throw new Error("Google oturum anahtarı alınamadı");gt={k:SA.email,t:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000};return gt.t}
+async function sendPush(title,body,self){if(!SA||!fbReady||!db)return 0;let n=0;
+ try{const s=await getDocs(collection(db,"tokens"));const ts=s.docs.filter(d=>self||d.id!==me).map(d=>({id:d.id,t:(d.data()||{}).token})).filter(x=>x.t);if(!ts.length)return 0;
+  const at=await gToken();
+  for(const x of ts){try{await http("POST","https://fcm.googleapis.com/v1/projects/"+SA.project+"/messages:send",{"Content-Type":"application/json",Authorization:"Bearer "+at},
+    {message:{token:x.t,notification:{title,body:String(body||"").slice(0,200)},data:{k:"dm"},android:{priority:"HIGH",notification:{channel_id:"msg",sound:"default",icon:"ic_stat_heart",color:"#FF4F8B"}}}});n++;pushErr=""}
+   catch(e){if(e.status===404||/UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(e.message))deleteDoc(doc(db,"tokens",x.id)).catch(()=>{});else pushErr=e.message}}}
+ catch(e){pushErr=e.message||"hata"}return n}
 
 /* ---------- mesajlaşma ---------- */
 const seenGet=()=>{try{return +localStorage.getItem("pr_seen")||0}catch(e){return 0}},seenSet=()=>{try{localStorage.setItem("pr_seen",Date.now())}catch(e){}};
@@ -229,11 +319,12 @@ function grow(){const t=$("#dmI");t.style.height="auto";t.style.height=Math.min(
 let lastTyp=0;
 $("#dmI").oninput=()=>{grow();const n=Date.now();if(n-lastTyp>2500&&$("#dmI").value){lastTyp=n;ping({typ:n})}};
 async function dmSend(a){const el=$("#dmI"),t=el.value.trim();if(!t||!db||!fbReady)return;el.value="";grow();el.focus();$("#dmEmo").classList.remove("on");stick=true;
- try{await addDoc(collection(db,a?"ann":"msgs"),{from:me,text:t.slice(0,2000),ts:Date.now()});seenSet();lastTyp=0;ping({typ:0})}catch(e){if(!el.value)el.value=t;grow();note("Gönderilemedi 💔 "+(e.code||"internet?"))}}
+ try{await addDoc(collection(db,a?"ann":"msgs"),{from:me,text:t.slice(0,2000),ts:Date.now()});seenSet();lastTyp=0;ping({typ:0});sendPush(a?"📣 Duyuru":"💌 "+myName(),t)}catch(e){if(!el.value)el.value=t;grow();note("Gönderilemedi 💔 "+(e.code||"internet?"))}}
 $("#dmS").onclick=()=>dmSend(false);$("#dmAnn").onclick=()=>dmSend(true);
 $("#dmI").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();dmSend(false)}};
 $("#dmImg").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!fbReady)return note(fbMsg()||"İnternet gerekli");
- try{note("📷 Fotoğraf gönderiliyor…");const r=await shr(f,900,{q:.72});await addDoc(collection(db,"msgs"),{from:me,text:"",img:r.src,ts:Date.now()});seenSet();stick=true;netNote()}catch(x){note("Fotoğraf gönderilemedi (desteklenmeyen biçim?)")}};
+ try{note("📷 Fotoğraf gönderiliyor…");const r=await shr(f,900,{q:.72});await addDoc(collection(db,"msgs"),{from:me,text:"",img:r.src,ts:Date.now()});seenSet();stick=true;netNote();sendPush("💌 "+myName(),"📷 Fotoğraf")}catch(x){note("Fotoğraf gönderilemedi (desteklenmeyen biçim?)")}};
+const myName=()=>(P[me]||{}).name||meName||nameOf(me);
 let uM=null,uA=null,lim=150,skipN=false;
 function subMsgs(){if(uM)uM();let f=true;const seen=seenGet()||Date.now(),cb=()=>{if(dmShown()){dmRender();markRead()}};
  uM=onSnapshot(query(collection(db,"msgs"),orderBy("ts","desc"),limit(lim)),s=>{const w=s.docChanges();M=s.docs.map(x=>({id:x.id,...x.data(),_p:x.metadata.hasPendingWrites}));
@@ -245,17 +336,19 @@ function dmStart(){if(dmOn)return;$("#dmB").style.display="flex";$("#setB").styl
  onSnapshot(collection(db,"profiles"),s=>{P={};s.docs.forEach(x=>{const d=x.data();if(d&&d.u)P[d.u]=d});hdr();rows.clear();if(dmShown())dmRender();
   if(!profOnce&&!s.metadata.fromCache){profOnce=true;const my=meName||nameOf(me);if(!P[me]||P[me].name!==my)setDoc(doc(db,"profiles",me),{u:me,name:my,pic:(P[me]||{}).pic||""}).catch(()=>{})}},syncErr);
  onSnapshot(collection(db,"status"),s=>{ST={};s.docs.forEach(x=>ST[x.id]=x.data());stLine();if(dmShown())dmRender()},()=>{});
- subMsgs();
+ subMsgs();saveTok();if(openDmLater){openDmLater=false;openDM()}
  onSnapshot(query(collection(db,"ann"),orderBy("ts","desc"),limit(50)),s=>{const w=s.docChanges();A=s.docs.map(x=>({id:x.id,...x.data()}));
   if(firstA){firstA=false;const n=A.filter(d=>d.from!==me&&d.ts>seen).length;if(n){unread+=n;badge();notify("📣 Duyuru",A[0].text)}}
   else w.forEach(c=>{if(c.type==="added"){const d=c.doc.data();if(d.from!==me)incoming("📣 Duyuru",d.text)}});cb()},syncErr)}
 /* ayarlar + profil */
 function setSync(){$("#sN").checked=!!pref.n;$("#sS").checked=!!pref.s;$("#sV").checked=!!pref.v;connSync()}
-function connSync(){const c=$("#sConn");c.textContent=fbReady?"✅ Sunucuya bağlı":"❌ "+fbMsg();$("#sRetry").style.display=fbReady?"none":"inline-block"}
+function connSync(){const c=$("#sConn");c.textContent=fbReady?"✅ Sunucuya bağlı":"❌ "+fbMsg();$("#sRetry").style.display=fbReady?"none":"inline-block";
+ const p=$("#sPush");if(p)p.textContent=!NATIVE?"📲 Kapalıyken bildirim yalnızca telefondaki uygulamada çalışır.":!SA?"📲 Kapalıyken bildirim: kurulmadı (Yönetim → Bildirim)":!pushTok?"📲 Kapalıyken bildirim: telefon kaydı bekleniyor… (bildirim iznini aç)":"📲 Kapalıyken bildirim: açık ✅"+(pushErr?" · son hata: "+pushErr:"")}
 $("#sRetry").onclick=()=>{fbErr="";$("#sConn").textContent="⏳ Bağlanıyor…";initFb()};
 $("#setB").onclick=()=>{hdr();setSync();$("#sErr").textContent="";show("#set")};$("#sClose").onclick=()=>hide("#set");
 $("#sS").onchange=e=>{pref.s=e.target.checked?1:0;savePref()};$("#sV").onchange=e=>{pref.v=e.target.checked?1:0;savePref()};
-$("#sN").onchange=async e=>{pref.n=e.target.checked?1:0;savePref();if(pref.n)await askPerm()};
+$("#sN").onchange=async e=>{pref.n=e.target.checked?1:0;savePref();if(pref.n){await askPerm();saveTok()}else if(db&&me)deleteDoc(doc(db,"tokens",me)).catch(()=>{});connSync()};
+$("#sOut").onclick=()=>{if(!confirm("Çıkış yapılsın mı?"))return;try{localStorage.removeItem("pr_u")}catch(e){}location.reload()};
 $("#sTest").onclick=()=>{toast("🔔 Deneme","Bildirimler çalışıyor 💖");if(pref.s)beep();if(pref.v)try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}sysNotify("🔔 Deneme","Bildirimler çalışıyor 💖")};
 /* görseli küçült: {src, th} (th = kare küçük resim) */
 function shr(f,n,q){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{try{
@@ -269,7 +362,7 @@ $("#fPic").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
  try{const r=await shr(f,160,{sq:1,q:.82});await setDoc(doc(db,"profiles",me),{u:me,name:meName||nameOf(me),pic:r.src});$("#sErr").textContent=""}catch(x){$("#sErr").textContent="Fotoğraf kaydedilemedi."}};
 
 /* ---------- yönetim ---------- */
-$("#adm").onclick=()=>{D={name:S.name,msg:S.msg,start:S.start||"",notes:[...(S.notes||[])],fals:[...(S.fals||[])],users:[...S.users],ed:{}};fillPanel();fillSongs();show("#panel")};
+$("#adm").onclick=()=>{D={name:S.name,msg:S.msg,start:S.start||"",notes:[...(S.notes||[])],fals:[...(S.fals||[])],users:[...S.users],ed:{}};fillPanel();fillSongs();keyStat();show("#panel")};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>hide("#panel"));
 function fillPanel(){$("#fName").value=D.name;$("#fMsg").value=D.msg;$("#fDate").value=D.start;$("#fNotes").value=D.notes.join("\n");$("#fFal").value=D.fals.join("\n");$("#fUsers").value=D.users.join("\n");$("#perr").textContent=fbReady?"":fbMsg();
  const t=$("#pcs");t.innerHTML="";if(!R.length)t.innerHTML='<p class="empty">Panelden eklenmiş fotoğraf yok.</p>';
@@ -298,6 +391,19 @@ $("#save").onclick=async()=>{if(!fbReady){$("#perr").textContent=fbMsg()||"İnte
  const v={name:$("#fName").value.trim()||"Aslı",msg:$("#fMsg").value,start:$("#fDate").value,notes:$("#fNotes").value.split("\n").map(x=>x.trim()).filter(Boolean),fals:$("#fFal").value.split("\n").map(x=>x.trim()).filter(Boolean),users:u};
  try{await setDoc(doc(db,"site","main"),v);for(const id in D.ed){const m=R.find(x=>x.id===id);if(m)await updateDoc(doc(db,"photos",id),{cap:D.ed[id].cap,date:D.ed[id].date})}D.ed={};$("#perr").textContent="Kaydedildi ✅"}catch(e){$("#perr").textContent="Kaydedilemedi: "+(e.message||"hata")}};
 
+/* bildirim anahtarı (yönetim) */
+function keyStat(){const k=$("#kStat");if(!k)return;k.textContent=SA?"✅ Anahtar yüklü ("+SA.email.split("@")[0]+"). Uygulama kapalıyken de bildirim gider.":"❌ Henüz anahtar yüklenmedi.";$("#kDel").style.display=SA?"":"none";$("#kTest").style.display=SA?"":"none"}
+$("#fKey").onchange=async e=>{const f=e.target.files[0];e.target.value="";const pe=$("#kP");if(!f)return;if(!fbReady)return pe.textContent=fbMsg()||"İnternet gerekli.";
+ try{let j;try{j=JSON.parse(await f.text())}catch(x){throw new Error("Dosya okunamadı. Firebase'den indirdiğin .json dosyasını seç.")}
+  if(j.type!=="service_account"||!j.private_key||!j.client_email)throw new Error("Bu dosya hizmet hesabı anahtarı değil (google-services.json değil, 'Yeni özel anahtar oluştur' ile inen dosya olmalı).");
+  if(FB.projectId&&j.project_id!==FB.projectId)throw new Error("Bu anahtar başka bir Firebase projesine ait ("+j.project_id+").");
+  pe.textContent="⏳ Kontrol ediliyor…";const cand={email:j.client_email,key:j.private_key,project:j.project_id,ts:Date.now()};const old=SA;SA=cand;gt=null;
+  try{await gToken()}catch(x){SA=old;throw new Error("Anahtar Google'da doğrulanamadı: "+x.message)}
+  await setDoc(doc(db,"cfg","fcm"),cand);pe.textContent="✅ Kaydedildi ve doğrulandı!"}catch(x){pe.textContent="⚠ "+(x.message||x.code||"Kaydedilemedi")}};
+$("#kDel").onclick=async()=>{if(!confirm("Bildirim anahtarı kaldırılsın mı?"))return;try{await deleteDoc(doc(db,"cfg","fcm"));$("#kP").textContent="Kaldırıldı."}catch(x){$("#kP").textContent="⚠ "+(x.code||"hata")}};
+$("#kTest").onclick=async()=>{const pe=$("#kP");pe.textContent="⏳ 5 saniye içinde uygulamayı kapat veya ana ekrana dön…";
+ setTimeout(async()=>{const n=await sendPush("🔔 Deneme","Uygulama kapalıyken bildirim çalışıyor 💖",true);pe.textContent=n?"✅ "+n+" telefona gönderildi.":"⚠ Gönderilemedi: "+(pushErr||"kayıtlı telefon yok (iki telefonda da uygulamayı açıp bildirime izin verin)")},5000)};
+
 /* ---------- geri tuşu (Android) ---------- */
 function back(){
  if($("#dmMenu").classList.contains("on")){closeMenu();return true}
@@ -323,7 +429,9 @@ $("#enter").onclick=login;$("#un").onkeydown=e=>{if(e.key==="Enter")login()};
 function startSync(){
  onSnapshot(doc(db,"site","main"),s=>{if(s.exists()){Object.assign(S,s.data());render();if(me)hdr()}},syncErr);
  onSnapshot(query(collection(db,"photos"),orderBy("ts")),s=>{R=s.docs.map(d=>({id:d.id,...d.data()}));renderGal()},syncErr);
- onSnapshot(query(collection(db,"songs"),orderBy("ts")),s=>{UP=s.docs.map(d=>({id:d.id,...d.data()})).filter(m=>m.url||m.n);songsChanged()},syncErr)}
+ onSnapshot(query(collection(db,"songs"),orderBy("ts")),s=>{UP=s.docs.map(d=>({id:d.id,...d.data()})).filter(m=>m.url||m.n);songsChanged()},syncErr);
+ onSnapshot(query(collection(db,"radios"),orderBy("ts")),s=>{RD=s.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.url);rlist()},()=>{});
+ onSnapshot(doc(db,"cfg","fcm"),s=>{const d=s.exists()?s.data():null;SA=d&&d.key&&d.email?d:null;gt=null;connSync();keyStat()},()=>{})}
 let fbTry=0;
 async function initFb(){if(fbReady||fbBusy)return;fbBusy=true;
  try{const app=getApps().length?getApp():initializeApp(FB);
@@ -335,4 +443,5 @@ async function initFb(){if(fbReady||fbBusy)return;fbBusy=true;
   if(me)dmStart();netNote();connSync()}
  catch(e){fbReady=false;fbErr=(e&&(e.code||e.message))||"hata";setTimeout(initFb,Math.min(3000*++fbTry,30000));netNote();connSync()}
  finally{fbBusy=false}}
-fetch("media.json").then(r=>r.json()).then(c=>{CFG=c;S={...c.site};S.users=S.users||["ecy2525","asli"];render();initFb()});
+fetch("media.json").then(r=>r.json()).then(c=>{CFG=c;S={...c.site};S.users=S.users||["ecy2525","asli"];render();initFb();
+ try{const u=localStorage.getItem("pr_u");if(u&&S.users.map(nu).includes(nu(u))){$("#gate").style.transition="none";login()}}catch(e){}});

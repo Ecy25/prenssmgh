@@ -35,5 +35,52 @@
    "cap": "",
    "date": ""
   }
+ ],
+ "radios": [
+  {
+   "t": "Power FM",
+   "url": "http://powerfm.listenpowerapp.com/powerfm/mpeg/icecast.audio",
+   "g": "Yabancı pop"
+  },
+  {
+   "t": "Power Türk",
+   "url": "http://live.powerapp.com.tr/powerturk/mpeg/icecast.audio",
+   "g": "Türkçe pop"
+  },
+  {
+   "t": "Power Pop",
+   "url": "http://powerpop.listenpowerapp.com/powerpop/mpeg/icecast.audio",
+   "g": "Pop"
+  },
+  {
+   "t": "Süper FM",
+   "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM128AAC.aac",
+   "g": "Türkçe pop"
+  },
+  {
+   "t": "Joy Türk",
+   "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK128AAC.aac",
+   "g": "Türkçe slow"
+  },
+  {
+   "t": "Joy FM",
+   "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_FM.mp3",
+   "g": "Yabancı slow"
+  },
+  {
+   "t": "Metro FM",
+   "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/METRO_FM.mp3",
+   "g": "Yabancı hit"
+  },
+  {
+   "t": "Radyo Fenomen",
+   "url": "http://live.radyofenomen.com/fenomen/256/icecast.audio",
+   "g": "Hit"
+  },
+  {
+   "t": "Pal Station",
+   "url": "http://shoutcast.radyogrup.com:1020/",
+   "g": "Slow"
+  }
  ]
 }
