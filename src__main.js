@@ -21,32 +21,45 @@ const pref={n:1,s:1,v:1};try{Object.assign(pref,JSON.parse(localStorage.getItem(
 const savePref=()=>{try{localStorage.setItem("pr_pref",JSON.stringify(pref))}catch(e){}};
 
 /* ---------- içerik ---------- */
-let sig="";
 function render(){
  $("#name").textContent=S.name;$("#msg").textContent=S.msg;
- const s2=JSON.stringify([IM().map(x=>[x.src.length,x.cap||"",x.date||""]),S.notes||[]]);if(s2!==sig){sig=s2;galBuild()}
- tick();reveal();
-}
-function galBuild(){
  const g=$("#gal");g.innerHTML="";
  IM().forEach((im,i)=>{const c=document.createElement("div");c.className="pol rv";c.style.setProperty("--r",((i*37)%7-3)+"deg");
-  const p=new Image();p.src=im.src;p.alt=im.cap||"Anımız";p.loading="lazy";p.decoding="async";
+  const p=new Image();p.src=im.src;p.alt=im.cap||"Anımız";p.loading="lazy";
   const sh=document.createElement("div");sh.className="sh";
   const t=document.createElement("b");t.textContent=im.cap||"";const d=document.createElement("small");d.textContent=im.date?fdate(im.date):"";
   c.append(p,sh,t,d);c.onclick=()=>openLb(i);g.appendChild(c)});
  $("#galE").textContent=IM().length?"":"Henüz fotoğraf yok… yakında burası anılarla dolacak 💗";
  const n=$("#notes");n.innerHTML="";(S.notes||[]).forEach(t=>{const d=document.createElement("div");d.className="note rv";d.textContent=t;n.appendChild(d)});
- reveal();
+ tick();reveal();
 }
 function tick(){const c=$("#cnt"),l=$("#cntl");if(!S||!S.start){c.innerHTML="";l.textContent="";return}
  let ms=Date.now()-new Date(S.start+"T00:00:00");if(ms<0)ms=0;
  const d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60,s=Math.floor(ms/1e3)%60;
  c.innerHTML=[[d,"gün"],[h,"saat"],[m,"dakika"],[s,"saniye"]].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");l.textContent="Seninle geçen her an çok değerli 💖"}
-setInterval(tick,1000);
-function heart(){if($("#hearts").childElementCount>6)return;const e=document.createElement("div");e.className="h";e.textContent=["💖","💗","💕","🌸","✨"][Math.random()*5|0];e.style.left=Math.random()*100+"%";e.style.fontSize=12+Math.random()*24+"px";e.style.animationDuration=6+Math.random()*7+"s";$("#hearts").appendChild(e);setTimeout(()=>e.remove(),14000)}
-setInterval(heart,1800);
+setInterval(tick,2000); // 1000ms -> 2000ms (Performans için yavaşlatıldı)
+function heart(){const e=document.createElement("div");e.className="h";e.textContent=["💖","💗","💕","🌸","✨"][Math.random()*5|0];e.style.left=Math.random()*100+"%";e.style.fontSize=12+Math.random()*24+"px";e.style.animationDuration=6+Math.random()*7+"s";$("#hearts").appendChild(e);setTimeout(()=>e.remove(),14000)}
+
+// Kalp animasyonunu yavaşlat ve arka planda durdur
+let heartTimer = setInterval(heart, 1200); 
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearInterval(heartTimer);
+  } else {
+    clearInterval(heartTimer);
+    heartTimer = setInterval(heart, 1200);
+  }
+});
+
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.12});
-function reveal(){document.querySelectorAll(".rv:not(.in)").forEach(e=>io.observe(e))}
+function reveal(){
+  const doReveal = () => document.querySelectorAll(".rv:not(.in)").forEach(e=>io.observe(e));
+  if (window.requestIdleCallback) {
+    requestIdleCallback(doReveal, { timeout: 1000 });
+  } else {
+    setTimeout(doReveal, 100);
+  }
+}
 document.addEventListener("pointerdown",e=>{const b=e.target.closest(".btn,.tabs button,#pl button,.send");if(!b)return;
  const r=b.getBoundingClientRect(),z=Math.max(r.width,r.height)*2,s=document.createElement("span");s.className="rp";
  s.style.cssText=`width:${z}px;height:${z}px;left:${e.clientX-r.left-z/2}px;top:${e.clientY-r.top-z/2}px`;b.appendChild(s);setTimeout(()=>s.remove(),650);
