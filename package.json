@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "config": "node scripts/make-config.js",
-    "bundle": "esbuild src/main.js --bundle --minify --format=iife --define:__BUILD__=${BUILD:-0} --outfile=www/app.js",
+    "bundle": "esbuild src/main.js --bundle --minify --format=iife --define:__BUILD__=${BUILD:-0} --outfile=www/app.js && cat src/performance.js >> www/app.js",
     "capacitor:sync:after": "node scripts/android-setup.js"
   },
   "dependencies": {
