@@ -63,10 +63,10 @@ function syncErr(e){const c=(e&&e.code)||"";if(/permission/.test(c)){$("#dmNote"
 
 /* ---------- içerik ---------- */
 let gSig="",nSig="",cv=[];
-function renderGal(){const L=IM(),sig=L.map(m=>(m.id||m.src.slice(-24))+"|"+(m.cap||"")+"|"+(m.date||"")).join("~");if(sig===gSig)return;gSig=sig;
+function renderGal(){const L=IM(),sig=L.map(m=>(m.id||m.src.slice(-24))+"|"+(m.n||0)+"|"+(m.cap||"")+"|"+(m.date||"")).join("~");if(sig===gSig)return;gSig=sig;
  const g=$("#gal");g.innerHTML="";
  L.forEach((im,i)=>{const c=document.createElement("div");c.className="pol rv";c.style.setProperty("--r",((i*37)%7-3)+"deg");
-  const p=new Image();p.decoding="async";p.loading="lazy";p.src=im.th||im.src;p.alt=im.cap||"Anımız";
+  const p=new Image();p.decoding="async";p.loading="lazy";p.src=im.th||im.src||"";if(!im.src&&!im.th)photoSrc(im).then(u=>{if(u)p.src=u}).catch(()=>{});p.alt=im.cap||"Anımız";
   const sh=document.createElement("div");sh.className="sh";
   const t=document.createElement("b");t.textContent=im.cap||"";const d=document.createElement("small");d.textContent=im.date?fdate(im.date):"";
   c.append(p,sh,t,d);c.onclick=()=>openLb(i);g.appendChild(c)});
@@ -95,7 +95,8 @@ document.addEventListener("pointerdown",e=>{const b=e.target.closest(".btn,.tabs
 let li=0,sl=null,LBL=null;
 const LB=()=>LBL||IM();
 function showLb(i){const L=LB();if(!L.length)return;li=(i+L.length)%L.length;const el=$("#lb img");el.classList.add("o");
- setTimeout(()=>{const m=L[li];el.src=m.src;$("#lbc").textContent=m.cap||"";$("#lbn").textContent=(li+1)+" / "+L.length+(m.date?" · "+fdate(m.date):"");el.classList.remove("o")},220)}
+ setTimeout(async()=>{const m=L[li];try{el.src=m.src||await photoSrc(m)}catch(e){el.removeAttribute("src")}
+ $("#lbc").textContent=m.cap||"";$("#lbn").textContent=(li+1)+" / "+L.length+(m.date?" · "+fdate(m.date):"");el.classList.remove("o")},220)}
 function openLb(i,list){LBL=list||null;$("#lb").classList.toggle("one",LB().length<2);show("#lb");showLb(i)}
 function closeLb(){hide("#lb");stopSl();LBL=null}
 function stopSl(){clearInterval(sl);sl=null;$("#lbp").textContent="▶ Slayt"}
@@ -381,12 +382,39 @@ $("#sTest2").onclick=()=>{toast("📣 Duyuru","Mesaja bak 💛 — Deneme duyuru
 applyPrefs();
 $("#sOut").onclick=()=>{if(!confirm("Çıkış yapılsın mı?"))return;try{localStorage.removeItem("pr_u")}catch(e){}location.reload()};
 $("#sTest").onclick=()=>{toast("🔔 Deneme","Bildirimler çalışıyor 💖");if(pref.s)beep();if(pref.v)try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}sysNotify("🔔 Deneme","Bildirimler çalışıyor 💖")};
+const PCH=500000,MAXP=20*1048576;
+const photoBlobUrl=new Map();
+async function photoSrc(m){
+ if(m.src)return m.src;if(!m.n||!db)return "";
+ if(photoBlobUrl.has(m.id))return photoBlobUrl.get(m.id);
+ let b=await idb("get","photo:"+m.id);
+ if(!b){
+  const ps=await Promise.all(Array.from({length:m.n},(_,i)=>getDoc(doc(db,"photos",m.id,"chunks",String(i)))));
+  const parts=ps.map(p=>p.exists()&&p.data().d?p.data().d:"");
+  if(parts.some(p=>!p))throw new Error("Fotoğraf parçaları eksik");
+  b=b64blob(parts,"image/jpeg");await idb("put","photo:"+m.id,b);
+ }
+ const u=URL.createObjectURL(b);photoBlobUrl.set(m.id,u);return u}
+async function upPhoto(f,pg){
+ if(f.size>MAXP)throw new Error(f.name+" çok büyük ("+kb(f.size)+"). En fazla 20 MB.");
+ const ext=(f.name.split(".").pop()||"").toLowerCase();
+ if(!/^image\/(jpeg|png|webp)/i.test(f.type||"")&&!["jpg","jpeg","png","webp"].includes(ext))throw new Error(f.name+" JPG, PNG veya WEBP olmalı.");
+ pg("Fotoğraf hazırlanıyor…");
+ const r=await shr(f,900,{q:.68,th:1});
+ const id=uid(),full=r.src.split(",")[1]||"",n=Math.ceil(full.length/PCH);
+ try{
+  if(n===1){await addDoc(collection(db,"photos"),{src:r.src,th:r.th,cap:"",date:new Date(f.lastModified||Date.now()).toISOString().slice(0,10),ts:Date.now(),size:f.size})}
+  else{
+   for(let i=0;i<n;i++){pg("Fotoğraf yükleniyor… %"+Math.round((i+1)/n*100));await setDoc(doc(db,"photos",id,"chunks",String(i)),{i,d:full.slice(i*PCH,(i+1)*PCH)})}
+   await setDoc(doc(db,"photos",id),{src:"",th:r.th,cap:"",date:new Date(f.lastModified||Date.now()).toISOString().slice(0,10),ts:Date.now(),n,size:f.size,mime:"image/jpeg",by:me});
+  }
+ }catch(e){for(let i=0;i<n;i++)deleteDoc(doc(db,"photos",id,"chunks",String(i))).catch(()=>{});throw e}}
 /* görseli küçült: {src, th} (th = kare küçük resim) */
 function shr(f,n,q){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{try{
  const draw=(w,h,sx,sy,sw,sh)=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(i,sx,sy,sw,sh,0,0,w,h);return c};
  let c;if(q.sq){const z=Math.min(i.width,i.height),s=Math.min(n,z);c=draw(s,s,(i.width-z)/2,(i.height-z)/2,z,z)}
  else{const r=Math.min(1,n/Math.max(i.width,i.height));c=draw(Math.round(i.width*r),Math.round(i.height*r),0,0,i.width,i.height)}
- let qq=q.q,src=c.toDataURL("image/jpeg",qq);while(src.length>850000&&qq>.3){qq-=.12;src=c.toDataURL("image/jpeg",qq)}
+ let qq=q.q,src=c.toDataURL("image/jpeg",qq);while(src.length>680000&&qq>.28){qq-=.08;src=c.toDataURL("image/jpeg",qq)}
  let th;if(q.th){const z=Math.min(i.width,i.height);th=draw(320,320,(i.width-z)/2,(i.height-z)/2,z,z).toDataURL("image/jpeg",.7)}
  URL.revokeObjectURL(u);res({src,th})}catch(e){rej(e)}};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("img"))};i.src=u})}
 $("#fPic").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!fbReady){$("#sErr").textContent=fbMsg()||"Profil için internet gerekli.";return}
@@ -397,11 +425,11 @@ $("#adm").onclick=()=>{D={name:S.name,msg:S.msg,start:S.start||"",notes:[...(S.n
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>hide("#panel"));
 function fillPanel(){$("#fName").value=D.name;$("#fMsg").value=D.msg;$("#fDate").value=D.start;$("#fNotes").value=D.notes.join("\n");$("#fFal").value=D.fals.join("\n");$("#fUsers").value=D.users.join("\n");$("#perr").textContent=fbReady?"":fbMsg();
  const t=$("#pcs");t.innerHTML="";if(!R.length)t.innerHTML='<p class="empty">Panelden eklenmiş fotoğraf yok.</p>';
- R.forEach(m=>{const d=document.createElement("div");d.className="pc";const im=new Image();im.src=m.th||m.src;const w=document.createElement("div");
+ R.forEach(m=>{const d=document.createElement("div");d.className="pc";const im=new Image();im.src=m.th||m.src||"";if(!im.src&&!m.n)photoSrc(m).then(u=>{if(u)im.src=u}).catch(()=>{});const w=document.createElement("div");
   const ed=()=>D.ed[m.id]=D.ed[m.id]||{cap:m.cap||"",date:m.date||""};
   const c=document.createElement("input");c.placeholder="Altyazı";c.value=(D.ed[m.id]||{}).cap??m.cap??"";c.oninput=()=>ed().cap=c.value;
   const dt=document.createElement("input");dt.type="date";dt.value=(D.ed[m.id]||{}).date??m.date??"";dt.oninput=()=>ed().date=dt.value;
-  const ac=document.createElement("div");ac.className="ac";const b=document.createElement("button");b.textContent="🗑 Sil";b.onclick=async()=>{if(!confirm("Fotoğraf silinsin mi?"))return;try{await deleteDoc(doc(db,"photos",m.id))}catch(x){$("#perr").textContent="Silinemedi: "+(x.code||"hata")}};ac.appendChild(b);w.append(c,dt,ac);d.append(im,w);t.appendChild(d)})}
+  const ac=document.createElement("div");ac.className="ac";const b=document.createElement("button");b.textContent="🗑 Sil";b.onclick=async()=>{if(!confirm("Fotoğraf silinsin mi?"))return;try{await deleteDoc(doc(db,"photos",m.id));if(m.n)for(let i=0;i<m.n;i++)deleteDoc(doc(db,"photos",m.id,"chunks",String(i))).catch(()=>{});await idb("del","photo:"+m.id);const u=photoBlobUrl.get(m.id);if(u){URL.revokeObjectURL(u);photoBlobUrl.delete(m.id)}}catch(x){$("#perr").textContent="Silinemedi: "+(x.code||"hata")}};ac.appendChild(b);w.append(c,dt,ac);d.append(im,w);t.appendChild(d)})}
 function fillSongs(){const t=$("#sgl");t.innerHTML="";
  CFG.songs.forEach(m=>{const d=document.createElement("div");d.className="sgr";const s=document.createElement("span");s.textContent="🎵 "+(m.t||"Şarkı");const g=document.createElement("small");g.textContent="uygulama içinde";d.append(s,g);t.appendChild(d)});
  if(!UP.length&&!CFG.songs.length)t.innerHTML='<p class="empty">Henüz şarkı yok.</p>';
@@ -411,12 +439,14 @@ function fillSongs(){const t=$("#sgl");t.innerHTML="";
 document.querySelectorAll(".tabs button[data-t]").forEach(b=>b.onclick=()=>{b.parentNode.querySelectorAll("button").forEach(x=>x.classList.remove("on"));document.querySelectorAll("#panel .tp").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#"+b.dataset.t).classList.add("on")});
 $("#fImgPick").onclick=e=>{e.preventDefault();e.stopPropagation();$("#fImg").click()};
 $("#fSongPick").onclick=e=>{e.preventDefault();e.stopPropagation();$("#fSong").click()};
-$("#fImg").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pe=$("#perr");pe.textContent=fs.length+" fotoğraf seçildi…";if(!fbReady){pe.textContent=fbMsg()||"İnternet gerekli.";return}
- let ok=0,bad=0;for(let k=0;k<fs.length;k++){pe.textContent="Fotoğraf yükleniyor… "+(k+1)+"/"+fs.length;const f=fs[k];
-  try{const r=await shr(f,1000,{q:.74,th:1});await addDoc(collection(db,"photos"),{src:r.src,th:r.th,cap:"",date:new Date(f.lastModified||Date.now()).toISOString().slice(0,10),ts:Date.now()});ok++}catch(x){bad++}}
- pe.textContent=bad?(ok+" yüklendi, "+bad+" yüklenemedi (HEIC/bozuk dosya olabilir; JPG/PNG dene)."):"✅ "+ok+" fotoğraf eklendi"};
-$("#fSong").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pg=t=>$("#sgP").textContent=t;pg(fs.length+" dosya seçildi…");if(!fbReady)return pg(fbMsg()||"İnternet gerekli.");if(!navigator.onLine)return pg("İnternet yok.");
- let ok=0;for(const f of fs){try{await upSong(f,pg);ok++}catch(x){pg("⚠ "+(x.message||x.code||"Yüklenemedi"));return}}pg("✅ "+ok+" şarkı eklendi")};
+$("#fImg").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pe=$("#perr"),pick=$("#fImgPick");pick.disabled=true;pe.textContent=fs.length+" fotoğraf seçildi…";if(!fs.length){pick.disabled=false;return}if(!fbReady){pick.disabled=false;pe.textContent=fbMsg()||"İnternet gerekli.";return}
+ let ok=0,bad=[];for(let k=0;k<fs.length;k++){const f=fs[k];const pg=t=>pe.textContent=t;
+  try{await upPhoto(f,t=>pg("Fotoğraf "+(k+1)+"/"+fs.length+" — "+t));ok++}catch(x){bad.push(f.name+": "+(x.message||x.code||"yüklenemedi"))}}
+ pick.disabled=false;pe.textContent=bad.length?(ok+" yüklendi.\n⚠ "+bad.join("\n")):"✅ "+ok+" fotoğraf eklendi"};
+$("#fSong").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pg=t=>$("#sgP").textContent=t,pick=$("#fSongPick");pick.disabled=true;pg(fs.length+" dosya seçildi…");if(!fs.length){pick.disabled=false;return}if(!fbReady){pick.disabled=false;return pg(fbMsg()||"İnternet gerekli.");}if(!navigator.onLine){pick.disabled=false;return pg("İnternet yok.");
+ }
+ let ok=0,bad=[];for(let k=0;k<fs.length;k++){const f=fs[k];try{await upSong(f,t=>pg("Dosya "+(k+1)+"/"+fs.length+" — "+t));ok++}catch(x){bad.push(f.name+": "+(x.message||x.code||"yüklenemedi"))}}
+ pick.disabled=false;pg(bad.length?(ok+" yüklendi.\n⚠ "+bad.join("\n")):"✅ "+ok+" şarkı eklendi")};
 $("#sgAdd").onclick=async()=>{const u=$("#sgU").value.trim(),t=$("#sgT").value.trim()||"Şarkı";if(!/^https?:\/\//i.test(u))return $("#sgP").textContent="Geçerli bir http(s) bağlantısı yaz.";if(!fbReady)return $("#sgP").textContent=fbMsg();
  try{await setDoc(doc(db,"songs",uid()),{t:t.slice(0,80),k:/\.(mp4|webm)(\?|$)/i.test(u)?"video":"audio",url:u,ts:Date.now(),by:me});$("#sgU").value=$("#sgT").value="";$("#sgP").textContent="✅ Eklendi"}catch(x){$("#sgP").textContent="Eklenemedi: "+(x.code||"hata")}};
 $("#save").onclick=async()=>{if(!fbReady){$("#perr").textContent=fbMsg()||"İnternet gerekli.";return}
