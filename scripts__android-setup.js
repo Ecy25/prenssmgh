@@ -26,6 +26,9 @@ fs.writeFileSync(RES + "/values/notif_color.xml",
 <resources><color name="notif_pink">#FF4F8B</color></resources>
 `);
 
+// 2b) Duyuru bildirim sesi ("Mesaja bak")
+try{fs.mkdirSync(RES+"/raw",{recursive:true});if(fs.existsSync("assets/duyuru.wav"))fs.copyFileSync("assets/duyuru.wav",RES+"/raw/duyuru.wav")}catch(e){console.warn("UYARI: duyuru sesi kopyalanamadı:",e.message)}
+
 // 3) Manifest: radyolar için http akışlarına izin + varsayılan bildirim ayarları
 let m = fs.readFileSync(MAN, "utf8");
 if (!m.includes("usesCleartextTraffic"))
