@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "config": "node scripts/make-config.js",
-    "bundle": "esbuild src/main.js --bundle --minify --format=iife --outfile=www/app.js"
+    "bundle": "esbuild src/main.js --bundle --minify --format=iife --outfile=www/app.js",
+    "capacitor:sync:after": "npx --yes @capacitor/assets@3.0.5 generate --android --assetPath assets"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
