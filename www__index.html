@@ -394,12 +394,12 @@ html[data-fs="0"] .dmb{font-size:.85rem}html[data-fs="2"] .dmb{font-size:1.1rem}
 <div class="err" id="sErr"></div>
 <div class="sxf"><button class="btn sm ghost" id="sOut">Çıkış yap</button></div>
 </div></div>
-<div id="upBar"><span id="upT"></span><button id="upGo">Güncelle</button><button id="upX" aria-label="Kapat">✕</button></div>
+<div id="upBar"><span id="upT"></span><button id="upGo">İndir ve kur</button><button id="upX" aria-label="Kapat">✕</button></div>
 <div class="modal" id="panel"><div class="box"><h3>👑 Yönetim</h3>
 <div class="tabs"><button class="on" data-t="t1">Genel</button><button data-t="t2">Fotoğraflar</button><button data-t="t4">Şarkılar</button><button data-t="t3">Fal</button><button data-t="t6">Kullanıcılar</button><button data-t="t7">🔔 Bildirim</button></div>
 <div class="tp on" id="t1"><label>Sevgilinin adı</label><input id="fName"><label>Ana mesaj</label><textarea id="fMsg" rows="3"></textarea><label>Birlikte başlangıç tarihi</label><input type="date" id="fDate"><label>Notlar (her satır bir not)</label><textarea id="fNotes" rows="5"></textarea></div>
-<div class="tp" id="t2"><label class="btn up" for="fImg">📷 Fotoğraf seç</label><input type="file" id="fImg" class="fi" accept="image/*" multiple=""><div id="pcs"></div></div>
-<div class="tp" id="t4"><label class="btn up" for="fSong">🎵 Şarkı seç (en fazla 10 MB)</label><input type="file" id="fSong" class="fi" accept="audio/*" multiple=""><div class="err" id="sgP" style="color:var(--ink)"></div><label>veya doğrudan bağlantı (mp3 linki)</label><div class="sg"><input id="sgT" placeholder="Şarkı adı"><input id="sgU" placeholder="https://…/sarki.mp3" inputmode="url"><button id="sgAdd">Ekle</button></div><div id="sgl"></div></div>
+<div class="tp" id="t2"><button type="button" class="btn up" id="fImgPick">📷 Fotoğraf seç</button><input type="file" id="fImg" class="fi" accept="image/*" multiple="" hidden><div id="pcs"></div></div>
+<div class="tp" id="t4"><button type="button" class="btn up" id="fSongPick">🎵 Şarkı seç (en fazla 10 MB)</button><input type="file" id="fSong" class="fi" accept="audio/*" multiple="" hidden><div class="err" id="sgP" style="color:var(--ink)"></div><label>veya doğrudan bağlantı (mp3 linki)</label><div class="sg"><input id="sgT" placeholder="Şarkı adı"><input id="sgU" placeholder="https://…/sarki.mp3" inputmode="url"><button id="sgAdd">Ekle</button></div><div id="sgl"></div></div>
 <div class="tp" id="t3"><label>Fal yazıları (her satır bir fal)</label><textarea id="fFal" rows="10"></textarea></div>
 <div class="tp" id="t7"><p style="margin-top:0"><b>Uygulama kapalıyken bildirim</b> için Firebase'den bir anahtar dosyası bir kez yüklenir:</p>
 <ol class="steps"><li>Telefonda <b>console.firebase.google.com</b> → projen → ⚙️ <b>Proje ayarları</b></li><li><b>Hizmet hesapları</b> (Service accounts) sekmesi → <b>Yeni özel anahtar oluştur</b> → dosya iner</li><li>Aşağıdaki butona basıp inen <b>.json</b> dosyasını seç</li></ol>

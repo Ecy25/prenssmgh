@@ -38,7 +38,7 @@ if (!m.includes("default_notification_icon"))
     '\n        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_heart"/>' +
     '\n        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notif_pink"/>' +
     '\n        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="msg"/>');
-for (const p of ["POST_NOTIFICATIONS", "VIBRATE", "WAKE_LOCK"])
+for (const p of ["POST_NOTIFICATIONS", "VIBRATE", "WAKE_LOCK", "REQUEST_INSTALL_PACKAGES"])
   if (!m.includes("android.permission." + p))
     m = m.replace("</manifest>", `    <uses-permission android:name="android.permission.${p}"/>\n</manifest>`);
 fs.writeFileSync(MAN, m);

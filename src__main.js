@@ -3,6 +3,8 @@ import {App} from "@capacitor/app";
 import {PushNotifications} from "@capacitor/push-notifications";
 import {LocalNotifications} from "@capacitor/local-notifications";
 import {Browser} from "@capacitor/browser";
+import {Filesystem,Directory} from "@capacitor/filesystem";
+import {FileOpener} from "@capacitor-community/file-opener";
 import {initializeApp,getApps,getApp} from "firebase/app";
 import {getAuth,signInAnonymously} from "firebase/auth";
 import {getFirestore,initializeFirestore,persistentLocalCache,persistentSingleTabManager,enableNetwork,collection,doc,setDoc,addDoc,deleteDoc,updateDoc,deleteField,getDoc,getDocs,onSnapshot,query,orderBy,limit} from "firebase/firestore";
@@ -220,9 +222,9 @@ function toast(t,b,g){const el=$("#toast");el.classList.toggle("gold",!!g);el.in
 $("#toast").onclick=()=>{$("#toast").classList.remove("on");openDM()};
 async function sysNotify(t,b,ann){try{if(NATIVE)await LocalNotifications.schedule({notifications:[{id:Date.now()%2147483000,title:t,body:b,channelId:ann?"duyuru":"msg",...(ann?{sound:"duyuru.wav"}:{}),smallIcon:"ic_stat_heart",iconColor:ann?"#F5B942":"#FF4F8B"}]});else if("Notification" in window&&Notification.permission==="granted")new Notification(t,{body:b})}catch(e){}}
 const pushOn=()=>NATIVE&&!!SA&&!!pushTok&&!!pref.n;
-function annSound(){try{bc=bc||new (window.AudioContext||window.webkitAudioContext)();bc.resume();[784,988,1319].forEach((f,i)=>{const o=bc.createOscillator(),g=bc.createGain(),t=bc.currentTime+i*.16;o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(bc.destination);o.start(t);o.stop(t+.55)})}catch(e){}
- try{if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance("Mesaja bak");u.lang="tr-TR";u.rate=.95;setTimeout(()=>{try{speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},650)}}catch(e){}}
-function notify(t,b,ann){toast(t,b,ann);if(pref.s)ann?annSound():beep();if(pref.v)try{navigator.vibrate&&navigator.vibrate(ann?[200,80,200,80,300]:[120,60,120])}catch(e){}
+function annSound(text){try{bc=bc||new (window.AudioContext||window.webkitAudioContext)();bc.resume();[784,988,1319].forEach((f,i)=>{const o=bc.createOscillator(),g=bc.createGain(),t=bc.currentTime+i*.16;o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(bc.destination);o.start(t);o.stop(t+.55)})}catch(e){}
+ try{if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance("Yeni duyuru. Mesaja bak. "+(text||""));u.lang="tr-TR";u.rate=.92;u.pitch=1.05;u.volume=.9;setTimeout(()=>{try{speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},700)}}catch(e){}}
+function notify(t,b,ann){toast(t,ann?"Mesaja bak 💛 — "+b:b,ann);if(pref.s)ann?annSound(b):beep();if(pref.v)try{navigator.vibrate&&navigator.vibrate(ann?[200,80,200,80,300]:[120,60,120])}catch(e){}
  if(!active&&pref.n&&!pushOn())sysNotify(t,b,ann)}
 async function askPerm(){try{if(NATIVE){await LocalNotifications.requestPermissions();const p=await PushNotifications.requestPermissions();if(p.receive==="granted")await PushNotifications.register()}
  else if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission()}catch(e){}}
@@ -332,7 +334,7 @@ function grow(){const t=$("#dmI");t.style.height="auto";t.style.height=Math.min(
 let lastTyp=0;
 $("#dmI").oninput=()=>{grow();const n=Date.now();if(n-lastTyp>2500&&$("#dmI").value){lastTyp=n;ping({typ:n})}};
 async function dmSend(a){const el=$("#dmI"),t=el.value.trim();if(!t||!db||!fbReady)return;el.value="";grow();el.focus();$("#dmEmo").classList.remove("on");stick=true;
- try{await addDoc(collection(db,a?"ann":"msgs"),{from:me,text:t.slice(0,2000),ts:Date.now()});seenSet();lastTyp=0;ping({typ:0});sendPush(a?"📣 Duyuru · Mesaja bak 💛":"💌 "+myName(),t,false,a)}catch(e){if(!el.value)el.value=t;grow();note("Gönderilemedi 💔 "+(e.code||"internet?"))}}
+ try{await addDoc(collection(db,a?"ann":"msgs"),{from:me,text:t.slice(0,2000),ts:Date.now()});seenSet();lastTyp=0;ping({typ:0});sendPush(a?"📣 Duyuru":"💌 "+myName(),a?"Mesaja bak 💛 — "+t:t,false,a)}catch(e){if(!el.value)el.value=t;grow();note("Gönderilemedi 💔 "+(e.code||"internet?"))}}
 $("#dmS").onclick=()=>dmSend(false);$("#dmAnn").onclick=()=>dmSend(true);
 $("#dmI").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();dmSend(false)}};
 $("#dmImg").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!fbReady)return note(fbMsg()||"İnternet gerekli");
@@ -351,8 +353,8 @@ function dmStart(){if(dmOn)return;$("#dmB").style.display="flex";$("#setB").styl
  onSnapshot(collection(db,"status"),s=>{ST={};s.docs.forEach(x=>ST[x.id]=x.data());stLine();if(dmShown())dmRender()},()=>{});
  subMsgs();saveTok();if(openDmLater){openDmLater=false;openDM()}
  onSnapshot(query(collection(db,"ann"),orderBy("ts","desc"),limit(50)),s=>{const w=s.docChanges();A=s.docs.map(x=>({id:x.id,...x.data()}));
-  if(firstA){firstA=false;const n=A.filter(d=>d.from!==me&&d.ts>seen).length;if(n){unread+=n;badge();notify("📣 Duyuru · Mesaja bak",A[0].text,1)}}
-  else w.forEach(c=>{if(c.type==="added"){const d=c.doc.data();if(d.from!==me)incoming("📣 Duyuru · Mesaja bak",d.text,1)}});cb()},syncErr)}
+  if(firstA){firstA=false;const n=A.filter(d=>d.from!==me&&d.ts>seen).length;if(n){unread+=n;badge();notify("📣 Duyuru",A[0].text,1)}}
+  else w.forEach(c=>{if(c.type==="added"){const d=c.doc.data();if(d.from!==me)incoming("📣 Duyuru",d.text,1)}});cb()},syncErr)}
 /* ayarlar + profil */
 function setSync(){$("#sN").checked=!!pref.n;$("#sS").checked=!!pref.s;$("#sV").checked=!!pref.v;$("#sFx").checked=!!pref.lite;$("#sAm").checked=!!pref.am;$("#sAu").checked=!!pref.au;
  document.querySelectorAll("#sFs button").forEach(b=>b.classList.toggle("on",+b.dataset.v===+pref.fs));connSync()}
@@ -369,7 +371,7 @@ function applyPrefs(){document.body.classList.toggle("lite",!!pref.lite);documen
 const bindPref=(id,k)=>$(id).onchange=e=>{pref[k]=e.target.checked?1:0;savePref();applyPrefs()};
 bindPref("#sFx","lite");bindPref("#sAm","am");bindPref("#sAu","au");
 document.querySelectorAll("#sFs button").forEach(b=>b.onclick=()=>{pref.fs=+b.dataset.v;savePref();applyPrefs();setSync()});
-$("#sTest2").onclick=()=>{toast("📣 Duyuru · Mesaja bak","Deneme",1);if(pref.s)annSound()};
+$("#sTest2").onclick=()=>{toast("📣 Duyuru","Mesaja bak 💛 — Deneme duyurusu",1);if(pref.s)annSound("Deneme duyurusu")};
 applyPrefs();
 $("#sOut").onclick=()=>{if(!confirm("Çıkış yapılsın mı?"))return;try{localStorage.removeItem("pr_u")}catch(e){}location.reload()};
 $("#sTest").onclick=()=>{toast("🔔 Deneme","Bildirimler çalışıyor 💖");if(pref.s)beep();if(pref.v)try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}sysNotify("🔔 Deneme","Bildirimler çalışıyor 💖")};
@@ -401,6 +403,8 @@ function fillSongs(){const t=$("#sgl");t.innerHTML="";
   const g=document.createElement("small");g.textContent=(m.k==="video"?"🎬 ":"🎵 ")+(m.size?kb(m.size):"bağlantı");
   const b=document.createElement("button");b.textContent="🗑";b.onclick=async()=>{if(!confirm("Şarkı silinsin mi?"))return;try{await delSong(m)}catch(x){$("#sgP").textContent="Silinemedi: "+(x.code||"hata")}};d.append(i,g,b);t.appendChild(d)})}
 document.querySelectorAll(".tabs button[data-t]").forEach(b=>b.onclick=()=>{b.parentNode.querySelectorAll("button").forEach(x=>x.classList.remove("on"));document.querySelectorAll("#panel .tp").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#"+b.dataset.t).classList.add("on")});
+$("#fImgPick").onclick=e=>{e.preventDefault();e.stopPropagation();$("#fImg").click()};
+$("#fSongPick").onclick=e=>{e.preventDefault();e.stopPropagation();$("#fSong").click()};
 $("#fImg").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pe=$("#perr");pe.textContent=fs.length+" fotoğraf seçildi…";if(!fbReady){pe.textContent=fbMsg()||"İnternet gerekli.";return}
  let ok=0,bad=0;for(let k=0;k<fs.length;k++){pe.textContent="Fotoğraf yükleniyor… "+(k+1)+"/"+fs.length;const f=fs[k];
   try{const r=await shr(f,1000,{q:.74,th:1});await addDoc(collection(db,"photos"),{src:r.src,th:r.th,cap:"",date:new Date(f.lastModified||Date.now()).toISOString().slice(0,10),ts:Date.now()});ok++}catch(x){bad++}}
@@ -444,13 +448,26 @@ async function getText(u){if(NATIVE){const r=await CapacitorHttp.request({method
  const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}
 async function latestRel(){
  try{const x=await withTO(getText("https://github.com/"+REPO+"/releases.atom"),12000),m=/\/releases\/tag\/(v?[\d.]+)/.exec(x);
-  if(m)return{tag:m[1],url:"https://github.com/"+REPO+"/releases/download/"+m[1]+"/app-debug.apk"}}catch(e){}
+  if(m)return{tag:m[1],url:"https://github.com/"+REPO+"/releases/latest/download/app-debug.apk"}}catch(e){}
  const r=await withTO(http("GET","https://api.github.com/repos/"+REPO+"/releases/latest",{Accept:"application/vnd.github+json"}),12000);
  const a=(r.assets||[]).find(x=>/\.apk$/i.test(x.name));return a?{tag:r.tag_name,url:a.browser_download_url}:null}
 function updUi(msg){const st=$("#uStat"),bt=$("#uGo"),v=$("#uVer");if(!st)return;if(v)v.textContent=BUILD?"1."+BUILD:"geliştirme";
- st.textContent=msg||(UPD?"Yeni sürüm: "+UPD.tag:"Uygulama güncel");st.classList.toggle("new",!!UPD);bt.textContent=UPD?"İndir":"Kontrol et";bt.dataset.m=UPD?"dl":"chk";bt.disabled=updBusy}
-function upBar(){if(!UPD)return;$("#upT").textContent="Yeni sürüm hazır · "+UPD.tag;$("#upBar").classList.add("on")}
-function updOpen(){if(!UPD)return;Browser.open({url:UPD.url}).catch(()=>window.open(UPD.url,"_system"))}
+ st.textContent=msg||(UPD?"Yeni sürüm hazır: "+UPD.tag:"Uygulama güncel");st.classList.toggle("new",!!UPD);bt.textContent=UPD?(NATIVE?"İndir ve kur":"Yeni sürümü aç"):"Kontrol et";bt.dataset.m=UPD?"dl":"chk";bt.disabled=updBusy}
+function upBar(){if(!UPD)return;$("#upT").textContent="Yeni sürüm hazır · "+UPD.tag;$("#upGo").textContent=NATIVE?"İndir ve kur":"Yeni sürümü aç";$("#upBar").classList.add("on")}
+async function updOpen(){if(!UPD||updBusy)return;updBusy=true;updUi("Güncelleme indiriliyor…");
+ try{
+  if(NATIVE){
+   const path="Prensesimm-"+UPD.tag+".apk";
+   await Filesystem.downloadFile({url:UPD.url,path,directory:Directory.Cache,progress:true,headers:{Accept:"application/vnd.android.package-archive"}});
+   const stat=await Filesystem.stat({path,directory:Directory.Cache});
+   if(!stat.size||stat.size<100000)throw new Error("İndirilen APK geçerli görünmüyor");
+   const uri=await Filesystem.getUri({path,directory:Directory.Cache});
+   await FileOpener.open({filePath:uri.uri,contentType:"application/vnd.android.package-archive",openWithDefault:true});
+   updBusy=false;updUi("Kurulum açıldı — "+UPD.tag);
+  }else{
+   updBusy=false;Browser.open({url:UPD.url}).catch(()=>window.open(UPD.url,"_system"));updUi("Yeni sürüm indiriliyor…");
+  }
+ }catch(e){updBusy=false;updUi("İndirilemedi: "+(e.message||"dosya açma hatası"));Browser.open({url:UPD.url}).catch(()=>window.open(UPD.url,"_system"))}}
 async function checkUpdate(silent){if(updBusy)return;updBusy=true;if(!silent)updUi("Kontrol ediliyor…");
  try{const r=await latestRel(),n=r?parseInt(String(r.tag).split(".").pop(),10)||0:0;
   UPD=r&&n>BUILD?{n,tag:r.tag,url:r.url}:null;updBusy=false;updUi(r?null:"Henüz yayınlanmış sürüm yok");if(UPD&&silent)upBar()}
