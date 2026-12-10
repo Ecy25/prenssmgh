@@ -5,6 +5,7 @@ import {LocalNotifications} from "@capacitor/local-notifications";
 import {Browser} from "@capacitor/browser";
 import {Filesystem,Directory} from "@capacitor/filesystem";
 import {FileOpener} from "@capacitor-community/file-opener";
+import {TextToSpeech} from "@capacitor-community/text-to-speech";
 import {initializeApp,getApps,getApp} from "firebase/app";
 import {getAuth,signInAnonymously} from "firebase/auth";
 import {getFirestore,initializeFirestore,persistentLocalCache,persistentSingleTabManager,enableNetwork,collection,doc,setDoc,addDoc,deleteDoc,updateDoc,deleteField,getDoc,getDocs,onSnapshot,query,orderBy,limit} from "firebase/firestore";
@@ -222,8 +223,12 @@ function toast(t,b,g){const el=$("#toast");el.classList.toggle("gold",!!g);el.in
 $("#toast").onclick=()=>{$("#toast").classList.remove("on");openDM()};
 async function sysNotify(t,b,ann){try{if(NATIVE)await LocalNotifications.schedule({notifications:[{id:Date.now()%2147483000,title:t,body:b,channelId:ann?"duyuru":"msg",...(ann?{sound:"duyuru.wav"}:{}),smallIcon:"ic_stat_heart",iconColor:ann?"#F5B942":"#FF4F8B"}]});else if("Notification" in window&&Notification.permission==="granted")new Notification(t,{body:b})}catch(e){}}
 const pushOn=()=>NATIVE&&!!SA&&!!pushTok&&!!pref.n;
-function annSound(text){try{bc=bc||new (window.AudioContext||window.webkitAudioContext)();bc.resume();[784,988,1319].forEach((f,i)=>{const o=bc.createOscillator(),g=bc.createGain(),t=bc.currentTime+i*.16;o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(bc.destination);o.start(t);o.stop(t+.55)})}catch(e){}
- try{if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance("Yeni duyuru. Mesaja bak. "+(text||""));u.lang="tr-TR";u.rate=.92;u.pitch=1.05;u.volume=.9;setTimeout(()=>{try{speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},700)}}catch(e){}}
+let annTtsAt=0;
+async function annSound(text){const now=Date.now();if(now-annTtsAt<2500)return;annTtsAt=now;
+ try{bc=bc||new (window.AudioContext||window.webkitAudioContext)();bc.resume();[784,988,1319].forEach((f,i)=>{const o=bc.createOscillator(),g=bc.createGain(),t=bc.currentTime+i*.16;o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(bc.destination);o.start(t);o.stop(t+.55)})}catch(e){}
+ const spoken="Yeni duyuru. Mesaja bak. "+(text||"");
+ if(NATIVE){try{await TextToSpeech.speak({text:spoken,lang:"tr-TR",rate:.92,pitch:1.05,volume:1});return}catch(e){}}
+ try{if("speechSynthesis" in window){const u=new SpeechSynthesisUtterance(spoken);u.lang="tr-TR";u.rate=.92;u.pitch=1.05;u.volume=.9;setTimeout(()=>{try{speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},700)}}catch(e){}}
 function notify(t,b,ann){toast(t,ann?"Mesaja bak 💛 — "+b:b,ann);if(pref.s)ann?annSound(b):beep();if(pref.v)try{navigator.vibrate&&navigator.vibrate(ann?[200,80,200,80,300]:[120,60,120])}catch(e){}
  if(!active&&pref.n&&!pushOn())sysNotify(t,b,ann)}
 async function askPerm(){try{if(NATIVE){await LocalNotifications.requestPermissions();const p=await PushNotifications.requestPermissions();if(p.receive==="granted")await PushNotifications.register()}
@@ -239,6 +244,7 @@ if(NATIVE){
  PushNotifications.createChannel(ch2).catch(()=>{});LocalNotifications.createChannel(ch2).catch(()=>{});
  PushNotifications.addListener("registration",t=>{pushTok=t.value;saveTok()});
  PushNotifications.addListener("registrationError",e=>{pushErr=(e&&e.error)||"kayıt hatası"});
+ PushNotifications.addListener("pushNotificationReceived",n=>{const d=n.data||{};if(d.k==="ann"||String(n.title||"").includes("Duyuru")){const text=n.body||d.body||d.text||"Yeni duyuru";if(pref.s)annSound(String(text).replace(/^Mesaja bak\s*💛\s*[-—]\s*/,""))}});
  PushNotifications.addListener("pushNotificationActionPerformed",()=>{if(me&&S)openDM();else openDmLater=true});
  LocalNotifications.addListener("localNotificationActionPerformed",()=>{if(me&&S)openDM();else openDmLater=true});
 }
@@ -255,7 +261,7 @@ async function sendPush(title,body,self,ann){if(!SA||!fbReady||!db)return 0;let 
  try{const s=await getDocs(collection(db,"tokens"));const ts=s.docs.filter(d=>self||d.id!==me).map(d=>({id:d.id,t:(d.data()||{}).token})).filter(x=>x.t);if(!ts.length)return 0;
   const at=await gToken();
   for(const x of ts){try{await http("POST","https://fcm.googleapis.com/v1/projects/"+SA.project+"/messages:send",{"Content-Type":"application/json",Authorization:"Bearer "+at},
-    {message:{token:x.t,notification:{title,body:String(body||"").slice(0,200)},data:{k:ann?"ann":"dm"},android:{priority:"HIGH",notification:{channel_id:ann?"duyuru":"msg",sound:ann?"duyuru":"default",icon:"ic_stat_heart",color:ann?"#F5B942":"#FF4F8B"}}}});n++;pushErr=""}
+    {message:{token:x.t,notification:{title,body:String(body||"").slice(0,200)},data:{k:ann?"ann":"dm",title:String(title||""),body:String(body||"").slice(0,200)},android:{priority:"HIGH",notification:{channel_id:ann?"duyuru":"msg",sound:ann?"duyuru.wav":"default",icon:"ic_stat_heart",color:ann?"#F5B942":"#FF4F8B"}}}});n++;pushErr=""}
    catch(e){if(e.status===404||/UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(e.message))deleteDoc(doc(db,"tokens",x.id)).catch(()=>{});else pushErr=e.message}}}
  catch(e){pushErr=e.message||"hata"}return n}
 
