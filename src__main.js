@@ -2,6 +2,7 @@ import {Capacitor,CapacitorHttp} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {PushNotifications} from "@capacitor/push-notifications";
 import {LocalNotifications} from "@capacitor/local-notifications";
+import {Browser} from "@capacitor/browser";
 import {initializeApp,getApps,getApp} from "firebase/app";
 import {getAuth,signInAnonymously} from "firebase/auth";
 import {getFirestore,initializeFirestore,persistentLocalCache,persistentSingleTabManager,enableNetwork,collection,doc,setDoc,addDoc,deleteDoc,updateDoc,deleteField,getDoc,getDocs,onSnapshot,query,orderBy,limit} from "firebase/firestore";
@@ -9,6 +10,7 @@ import FB from "./fbconfig.js";
 
 const $=s=>document.querySelector(s);
 const NATIVE=Capacitor.isNativePlatform();
+const BUILD=typeof __BUILD__!=="undefined"?Number(__BUILD__)||0:0;
 let CFG,S,R=[],M=[],A=[],P={},ST={},UP=[],unread=0,me="",meName="",active=true,db=null,fbReady=false,fbBusy=false,fbErr="",synced=false,dmOn=false,firstM=true,firstA=true,profOnce=false,D=null;
 const IM=()=>CFG.photos.concat(R);
 const nu=t=>String(t).toLocaleLowerCase("tr").replace(/[ıİ]/g,"i").replace(/ş/g,"s").replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ö/g,"o").replace(/ç/g,"c").replace(/[^a-z0-9]/g,"");
@@ -65,7 +67,7 @@ function renderGal(){const L=IM(),sig=L.map(m=>(m.id||m.src.slice(-24))+"|"+(m.c
   const sh=document.createElement("div");sh.className="sh";
   const t=document.createElement("b");t.textContent=im.cap||"";const d=document.createElement("small");d.textContent=im.date?fdate(im.date):"";
   c.append(p,sh,t,d);c.onclick=()=>openLb(i);g.appendChild(c)});
- $("#galE").textContent=L.length?"":"Henüz fotoğraf yok… yakında burası anılarla dolacak 💗";reveal()}
+ $("#galE").textContent=L.length?"":"Henüz fotoğraf yok… yakında burası anılarla dolacak 💗";reveal();applyIcon()}
 function renderTop(){$("#name").textContent=S.name;$("#msg").textContent=S.msg;
  const ns=JSON.stringify(S.notes||[]);if(ns!==nSig){nSig=ns;const n=$("#notes");n.innerHTML="";(S.notes||[]).forEach(t=>{const d=document.createElement("div");d.className="note rv";d.textContent=t;n.appendChild(d)});reveal()}
  tick()}
@@ -76,10 +78,10 @@ function tick(){const c=$("#cnt"),l=$("#cntl");if(!S||!S.start){if(cv.length){c.
  [Math.floor(ms/864e5),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60,Math.floor(ms/1e3)%60].forEach((v,i)=>{if(cv[i].textContent!=v)cv[i].textContent=v})}
 setInterval(()=>{if(active&&!document.hidden)tick()},1000);
 let hc=0;
-function heart(force){if(!force&&(!active||document.hidden||hc>=10||document.body.classList.contains("ov")))return;hc++;
+function heart(force){if(!force&&(!active||document.hidden||hc>=6||document.body.classList.contains("ov")))return;hc++;
  const e=document.createElement("div");e.className="h";e.textContent=["💖","💗","💕","🌸","✨"][Math.random()*5|0];e.style.left=Math.random()*100+"%";e.style.fontSize=12+Math.random()*22+"px";e.style.animationDuration=7+Math.random()*7+"s";
  $("#hearts").appendChild(e);e.addEventListener("animationend",()=>{e.remove();hc--})}
-setInterval(heart,1100);
+setInterval(heart,1800);
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.12});
 function reveal(){document.querySelectorAll(".rv:not(.in)").forEach(e=>io.observe(e))}
 document.addEventListener("pointerdown",e=>{const b=e.target.closest(".btn,.tabs button,#pl button,.send");if(!b)return;
@@ -137,7 +139,7 @@ const RADS=()=>(CFG.radios||[]).map((r,i)=>({...r,id:"r"+i,def:1})).concat(RD);
 function setPP(on){$("#pPlay").textContent=on?"⏸":"▶";$("#pl").classList.toggle("pp",on)}
 function setMeta(t,a){try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:a})}catch(e){}}
 function setMode(m){mode=m;$("#pl").classList.toggle("live",m==="radio")}
-async function load(i,play=true){const L=SG();if(!L.length)return;setMode("song");qi=(i+L.length)%L.length;const m=L[qi],my=++lt;curId=m.id;curRad=null;
+async function load(i,play=true){const L=SG();if(!L.length)return;setMode("song");qi=(i+L.length)%L.length;const m=L[qi],my=++lt;curId=m.id;curRad=null;try{localStorage.setItem("pr_last",m.id)}catch(e){}
  $("#plT").textContent=m.t||"Şarkı "+(qi+1);const sub=(qi+1)+" / "+L.length+(m.k==="video"?" · video":"");$("#plS").textContent=sub;plist();rlist();
  let src;try{if(!m.src&&!m.url&&!blobUrl.has(m.id))$("#plS").textContent="Yükleniyor… ⏳";src=await songSrc(m)}catch(e){if(my!==lt)return;$("#plS").textContent="Yüklenemedi (internet?)";setPP(false);return}
  if(my!==lt)return;$("#plS").textContent=sub;med.classList.toggle("vid",m.k==="video");med.src=src;
@@ -180,8 +182,13 @@ function setPtab(t){ptab=t;document.querySelectorAll("#ptab button").forEach(b=>
 document.querySelectorAll("#ptab button").forEach(b=>b.onclick=()=>setPtab(b.dataset.p));
 $("#rGo").onclick=()=>rbLoad($("#rQ").value.trim());$("#rQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#rGo").click()}};
 $("#pRadio").onclick=()=>{if(!$("#pl").classList.contains("open"))$("#pOpen").click();setPtab("r")};
-function startMedia(){if(started)return;started=true;$("#pl").style.display="block";med.volume=.7;plist();if(SG().length)load(0)}
-function songsChanged(){const L=SG();if(started){const k=L.findIndex(x=>x.id===curId);if(k>=0)qi=k;plist();if(mode==="song"&&L.length)$("#plS").textContent=(qi+1)+" / "+L.length;else if(mode==="song"&&!L.length)med.pause()}else if(me)startMedia();if($("#panel").style.display==="flex")fillSongs()}
+let songsReady=false,startT=null;
+function pickStart(){const L=SG();if(!L.length)return 0;let last="";try{last=localStorage.getItem("pr_last")||""}catch(e){}
+ const k=L.findIndex(x=>x.id===last);return k<0?0:(k+1)%L.length}
+function startMedia(){if(started)return;
+ if(!songsReady){if(!startT)startT=setTimeout(()=>{songsReady=true;startMedia()},2500);return}
+ started=true;$("#pl").style.display="block";med.volume=.7;plist();if(SG().length)load(pickStart())}
+function songsChanged(){songsReady=true;const L=SG();if(started){const k=L.findIndex(x=>x.id===curId);if(k>=0)qi=k;plist();if(mode==="song"&&L.length)$("#plS").textContent=(qi+1)+" / "+L.length;else if(mode==="song"&&!L.length)med.pause()}else if(me)startMedia();if($("#panel").style.display==="flex")fillSongs()}
 med.onplay=()=>setPP(true);med.onpause=()=>setPP(false);
 med.onplaying=()=>{if(mode==="radio"&&curRad)$("#plS").textContent=liveSub(curRad)};
 med.onwaiting=()=>{if(mode==="radio")$("#plS").textContent="⏳ Arabelleğe alınıyor…"};
@@ -198,7 +205,9 @@ $("#pOpen").onclick=()=>{const o=$("#pl").classList.toggle("open");$("#pOpen").t
 $("#pShuf").onclick=e=>{shuf=!shuf;e.currentTarget.classList.toggle("on",shuf)};$("#pRep").onclick=e=>{rep=!rep;e.currentTarget.classList.toggle("on",rep)};
 try{if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("nexttrack",()=>next(1));navigator.mediaSession.setActionHandler("previoustrack",()=>next(-1))}}catch(e){}
 /* arka plan resimleri */
-function bgFlash(){const L=IM();if(!me||!L.length||document.hidden||document.body.classList.contains("ov"))return;const el=$("#bgi");el.style.backgroundImage='url("'+L[Math.random()*L.length|0].src+'")';el.classList.add("on");setTimeout(()=>el.classList.remove("on"),5500)}
+function bgFlash(){const L=IM();if(!me||!L.length||document.hidden||document.body.classList.contains("ov"))return;const u=L[Math.random()*L.length|0].src,i=new Image();i.decoding="async";i.src=u;
+ const go=()=>{if(document.hidden)return;const el=$("#bgi");el.style.backgroundImage='url("'+u+'")';el.classList.add("on");setTimeout(()=>el.classList.remove("on"),5500)};
+ (i.decode?i.decode():Promise.reject()).then(go,go)}
 setTimeout(bgFlash,7000);setInterval(bgFlash,24000);
 
 /* ---------- bildirim ---------- */
@@ -345,7 +354,7 @@ function setSync(){$("#sN").checked=!!pref.n;$("#sS").checked=!!pref.s;$("#sV").
 function connSync(){const c=$("#sConn");c.textContent=fbReady?"✅ Sunucuya bağlı":"❌ "+fbMsg();$("#sRetry").style.display=fbReady?"none":"inline-block";
  const p=$("#sPush");if(p)p.textContent=!NATIVE?"📲 Kapalıyken bildirim yalnızca telefondaki uygulamada çalışır.":!SA?"📲 Kapalıyken bildirim: kurulmadı (Yönetim → Bildirim)":!pushTok?"📲 Kapalıyken bildirim: telefon kaydı bekleniyor… (bildirim iznini aç)":"📲 Kapalıyken bildirim: açık ✅"+(pushErr?" · son hata: "+pushErr:"")}
 $("#sRetry").onclick=()=>{fbErr="";$("#sConn").textContent="⏳ Bağlanıyor…";initFb()};
-$("#setB").onclick=()=>{hdr();setSync();$("#sErr").textContent="";show("#set")};$("#sClose").onclick=()=>hide("#set");
+$("#setB").onclick=()=>{hdr();setSync();fillIcons();updUi();$("#sErr").textContent="";show("#set")};$("#sClose").onclick=()=>hide("#set");
 $("#sS").onchange=e=>{pref.s=e.target.checked?1:0;savePref()};$("#sV").onchange=e=>{pref.v=e.target.checked?1:0;savePref()};
 $("#sN").onchange=async e=>{pref.n=e.target.checked?1:0;savePref();if(pref.n){await askPerm();saveTok()}else if(db&&me)deleteDoc(doc(db,"tokens",me)).catch(()=>{});connSync()};
 $("#sOut").onclick=()=>{if(!confirm("Çıkış yapılsın mı?"))return;try{localStorage.removeItem("pr_u")}catch(e){}location.reload()};
@@ -404,6 +413,30 @@ $("#kDel").onclick=async()=>{if(!confirm("Bildirim anahtarı kaldırılsın mı?
 $("#kTest").onclick=async()=>{const pe=$("#kP");pe.textContent="⏳ 5 saniye içinde uygulamayı kapat veya ana ekrana dön…";
  setTimeout(async()=>{const n=await sendPush("🔔 Deneme","Uygulama kapalıyken bildirim çalışıyor 💖",true);pe.textContent=n?"✅ "+n+" telefona gönderildi.":"⚠ Gönderilemedi: "+(pushErr||"kayıtlı telefon yok (iki telefonda da uygulamayı açıp bildirime izin verin)")},5000)};
 
+/* ---------- üst simge (fotoğraflardan biri) ---------- */
+const icKey=()=>{try{return localStorage.getItem("pr_ic")||""}catch(e){return ""}};
+function applyIcon(){const k=icKey(),m=k&&IM().find(x=>(x.id||x.src)===k),src=m&&(m.th||m.src);
+ document.querySelectorAll("img.logo.pic").forEach(i=>{if(src&&i.getAttribute("src")!==src)i.src=src});
+ document.body.classList.toggle("hasic",!!src)}
+function fillIcons(){const b=$("#icL");if(!b)return;b.innerHTML="";const cur=icKey();
+ const mk=(key,el)=>{const x=document.createElement("button");x.type="button";x.className="icb"+(cur===key?" on":"");x.appendChild(el);
+  x.onclick=()=>{try{key?localStorage.setItem("pr_ic",key):localStorage.removeItem("pr_ic")}catch(e){}applyIcon();fillIcons()};b.appendChild(x)};
+ const d=document.createElement("span");d.textContent="👑";mk("",d);
+ IM().forEach(m=>{const i=new Image();i.decoding="async";i.loading="lazy";i.alt="";i.src=m.th||m.src;mk(m.id||m.src,i)})}
+document.querySelectorAll("svg.logo").forEach(sv=>{const i=new Image();i.className="logo pic";i.alt="";sv.after(i)});
+/* ---------- güncelleme (GitHub Releases) ---------- */
+const REPO="Ecy25/prenssmgh";let UPD=null;
+function updUi(msg){const st=$("#uStat"),bt=$("#uGo"),v=$("#uVer");if(!st)return;if(v)v.textContent=BUILD?"Sürüm 1."+BUILD:"Geliştirme sürümü";
+ st.textContent=msg||(UPD?"Yeni sürüm hazır: "+UPD.tag:"Uygulama güncel");bt.textContent=UPD?"İndir ve kur":"Kontrol et";bt.dataset.m=UPD?"dl":"chk"}
+async function checkUpdate(silent){if(!silent)updUi("Kontrol ediliyor…");
+ try{const r=await withTO(http("GET","https://api.github.com/repos/"+REPO+"/releases/latest",{Accept:"application/vnd.github+json"}),10000);
+  const n=parseInt(String(r.tag_name||"").split(".").pop(),10)||0,a=(r.assets||[]).find(x=>/\.apk$/i.test(x.name));
+  UPD=n>BUILD&&a?{n,tag:r.tag_name,url:a.browser_download_url}:null;
+  if(UPD&&silent)toast("🚀 Yeni sürüm var",r.tag_name+" · Ayarlar → Güncelleme");
+  updUi()}
+ catch(e){UPD=null;if(!silent)updUi(e&&e.status===404?"Henüz yayınlanmış sürüm yok":"Kontrol edilemedi (internet?)")}}
+$("#uGo").onclick=async()=>{if($("#uGo").dataset.m==="dl"&&UPD){try{await Browser.open({url:UPD.url})}catch(e){window.open(UPD.url,"_system")}}else checkUpdate(false)};
+
 /* ---------- geri tuşu (Android) ---------- */
 function back(){
  if($("#dmMenu").classList.contains("on")){closeMenu();return true}
@@ -422,7 +455,7 @@ function login(){const u=nu($("#un").value);if(!u){$("#gerr").textContent="Kulla
  me=u;meName=$("#un").value.trim();try{localStorage.setItem("pr_u",meName)}catch(e){}
  $("#gate").style.cssText="opacity:0;transition:opacity .6s;pointer-events:none";setTimeout(()=>$("#gate").style.display="none",650);
  $("#adm").style.display=isAdm()?"":"none";$("#dmB").style.display="flex";$("#setB").style.display="flex";
- askPerm();startMedia();dmStart()}
+ askPerm();startMedia();dmStart();setTimeout(()=>checkUpdate(true),6000)}
 $("#enter").onclick=login;$("#un").onkeydown=e=>{if(e.key==="Enter")login()};
 
 /* ---------- başlat ---------- */

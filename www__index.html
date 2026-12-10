@@ -256,6 +256,40 @@ input:focus,textarea:focus{outline:0;border-color:var(--pink);box-shadow:0 0 0 4
 .lv{width:8px;height:8px;border-radius:50%;background:#ff3b5c;flex:none;animation:lvp 1.2s infinite;font-style:normal}
 #pl .dk button{width:34px;height:34px}#pl .dk button.main{width:40px;height:40px}
 .steps{padding-left:20px;line-height:1.6;font-size:.9rem}
+/* ===== PROFESYONEL ARAYÜZ ===== */
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Quicksand",sans-serif;-webkit-font-smoothing:antialiased}
+:root{--line:rgba(var(--rs),.14)}
+.btn{border-radius:12px;padding:12px 24px;font-weight:600;letter-spacing:.01em;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 16px rgba(var(--rs),.25)}
+.btn:hover{transform:none;filter:brightness(1.06)}.btn:active{transform:scale(.97)}
+.btn.sm{padding:8px 14px;font-size:.85rem;border-radius:10px}.btn.ghost{border:1.5px solid rgba(var(--rs),.45);box-shadow:none}
+.card{border-radius:16px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(var(--rs),.1)}
+.box{border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,.35)}
+.fab{box-shadow:0 2px 4px rgba(0,0,0,.15),0 10px 24px rgba(var(--rs),.35)}.fab svg{display:block}
+#pl{border-radius:18px;border:1px solid var(--line);box-shadow:0 2px 4px rgba(0,0,0,.08),0 12px 32px rgba(var(--rs),.22)}
+#toast{border-radius:14px;border:1px solid var(--line)}
+img.logo.pic{display:none;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 18px rgba(var(--rs),.35)}
+body.hasic svg.logo{display:none}body.hasic img.logo.pic{display:block}.hero img.logo.pic{margin:0 auto 6px}
+#set{align-items:flex-end;padding:0}
+#set .box.sx{max-width:520px;border-radius:24px 24px 0 0;padding:0 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;animation:sheet .28s ease-out}
+@keyframes sheet{from{transform:translateY(40px);opacity:0}}
+.sxh{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:16px 0 10px;background:var(--bg1)}
+.sxh h3{margin:0;font-size:1.25rem;color:var(--ink)}
+.sxx{width:34px;height:34px;border-radius:50%;border:0;background:rgba(var(--rs),.12);color:var(--ink);font-size:.95rem}
+.sxs{margin:18px 4px 8px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.sxc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:2px 14px}
+.sx .swr{border-bottom:1px solid var(--line);padding:12px 0;min-height:48px}
+.sx .thm{border-bottom:1px solid var(--line);padding:14px 0}
+.sxc>:last-child{border-bottom:0}
+.sx .grow{flex:1;min-width:0}.sx .grow b,.sx .thm>b{display:block;font-size:.95rem;font-weight:600}
+.sx small{display:block;font-size:.78rem;opacity:.65;font-weight:400;margin-top:2px}
+.sx input.tgl{-webkit-appearance:none;appearance:none;width:46px;height:28px;border-radius:999px;background:rgba(120,120,120,.35);position:relative;transform:none;margin:0;flex:none;transition:background .2s}
+.sx input.tgl:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sx input.tgl:checked{background:var(--rose)}.sx input.tgl:checked:before{transform:translateX(18px)}
+#icL{display:flex;gap:10px;overflow-x:auto;padding:10px 4px 6px;scrollbar-width:none}#icL::-webkit-scrollbar{display:none}
+.icb{flex:none;width:52px;height:52px;border-radius:50%;border:2px solid transparent;padding:0;background:rgba(var(--rs),.12);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:1.4rem}
+.icb img{width:100%;height:100%;object-fit:cover;display:block}
+.icb.on{border-color:var(--rose);box-shadow:0 0 0 2px var(--bg1),0 0 0 4px var(--rose)}
+.sxf{margin:18px 0 6px;display:flex;justify-content:center}.sxn{font-size:.75rem;opacity:.6;text-align:center;margin:8px 8px 4px}
 </style></head>
 <body>
 <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--pink)"/><stop offset=".55" style="stop-color:var(--rose)"/><stop offset="1" style="stop-color:var(--gold)"/></linearGradient></defs><symbol id="lg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="url(#lgg)" stroke-width="3"/><path d="M15 31l-3-13 11 8 9-11 9 11 11-8-3 13z" fill="url(#lgg)"/><path d="M32 55C22 48 18 43 18 39a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 4-4 9-14 16z" fill="url(#lgg)"/></symbol></svg>
@@ -272,19 +306,30 @@ input:focus,textarea:focus{outline:0;border-color:var(--pink);box-shadow:0 0 0 4
 <footer><div class="script" style="font-size:1.8rem">Sonsuza kadar seninle 💞</div><button id="adm" title="Yönetim" style="display:none">♛</button></footer>
 </main>
 <div id="lb"><button class="lbx" id="lbx">✕</button><button class="lbp" id="lbp">▶ Slayt</button><div class="st"><button class="nav l" id="lbL">‹</button><img alt=""><button class="nav r" id="lbR">›</button></div><div class="cp" id="lbc"></div><div class="ct" id="lbn"></div></div>
-<button class="fab" id="setB" aria-label="Ayarlar">⚙️</button><button class="fab" id="dmB" aria-label="Mesajlar">💌<span id="dmBd"></span></button><div id="toast"></div>
+<button class="fab" id="setB" aria-label="Ayarlar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><button class="fab" id="dmB" aria-label="Mesajlar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="dmBd"></span></button><div id="toast"></div>
 <div id="dm"><div class="hd"><button id="dmX" aria-label="Geri">‹</button><span id="dmAv"></span><div><b id="dmTt">Mesajlar</b><small><i class="dot" id="dmDot"></i><span id="dmSt">anlık mesajlaşma</span></small></div></div><div id="dmNote"></div><div id="dmMsgs"></div><div id="dmEmo"></div>
 <div class="in"><button class="ib" id="dmE" aria-label="Emoji">😊</button><label class="ib" for="dmImg" aria-label="Fotoğraf gönder">📷</label><input type="file" id="dmImg" accept="image/*" hidden><textarea id="dmI" rows="1" placeholder="Mesaj yaz…" maxlength="2000" enterkeyhint="send"></textarea><button class="send" id="dmAnn" title="Duyuru gönder" style="display:none;background:linear-gradient(135deg,#f5b942,#e08a00)">📣</button><button class="send" id="dmS" aria-label="Gönder">➤</button></div>
 <div id="dmMenu"><div class="sheet"><div class="rxr"></div><button data-a="copy">📋 Kopyala</button><button data-a="del">🗑 Sil</button><button data-a="x" onclick="this.closest('#dmMenu').classList.remove('on')">Vazgeç</button></div></div></div>
-<div class="modal" id="set"><div class="box"><h3>⚙️ Ayarlar</h3>
-<div class="swr"><div id="myAv"></div><label class="btn sm ghost" for="fPic" style="margin:0;cursor:pointer">📷 Profil fotoğrafı</label><input type="file" id="fPic" accept="image/*" style="display:none"></div>
-<div class="thm"><b>🎨 Tema</b><div id="thP"></div><div id="thM"><button data-m="auto">📱 Otomatik</button><button data-m="light">☀️ Açık</button><button data-m="dark">🌙 Koyu</button></div></div>
-<div class="swr"><label for="sN">🔔 Bildirimler</label><input type="checkbox" id="sN"></div>
-<div class="swr"><label for="sS">🔊 Bildirim sesi</label><input type="checkbox" id="sS"></div>
-<div class="swr"><label for="sV">📳 Titreşim</label><input type="checkbox" id="sV"></div>
-<div class="swr"><span id="sConn" style="font-size:.85rem">…</span><button class="btn sm ghost" id="sRetry" style="display:none">Yeniden dene</button></div><div class="swr"><span id="sPush" style="font-size:.85rem"></span></div><div class="err" id="sErr" style="margin-top:8px"></div>
-<div class="row"><button class="btn sm" id="sTest">Bildirimi dene 🔔</button><button class="btn sm ghost" id="sClose">Kapat</button><button class="btn sm ghost" id="sOut">Çıkış</button></div>
-<p style="font-size:.8rem;opacity:.75">Yeni mesaj veya duyuru gelince uyarılırsın. Yönetimden bildirim anahtarı yüklendiyse uygulama tamamen kapalıyken de bildirim gelir.</p>
+<div class="modal" id="set"><div class="box sx">
+<div class="sxh"><h3>Ayarlar</h3><button class="sxx" id="sClose" aria-label="Kapat">✕</button></div>
+<div class="sxs">Profil</div>
+<div class="sxc"><div class="swr"><div id="myAv"></div><span class="grow"><b>Profil fotoğrafı</b><small>Mesajlarda görünür</small></span><label class="btn sm ghost" for="fPic" style="margin:0">Değiştir</label><input type="file" id="fPic" accept="image/*" style="display:none"></div></div>
+<div class="sxs">Görünüm</div>
+<div class="sxc"><div class="thm"><b>Renk teması</b><div id="thP"></div><div id="thM"><button data-m="auto">Otomatik</button><button data-m="light">Açık</button><button data-m="dark">Koyu</button></div></div>
+<div class="thm"><b>Üst simge</b><small>Giriş ve ana sayfadaki simge; fotoğraflarından birini seç</small><div id="icL"></div></div></div>
+<div class="sxs">Bildirimler</div>
+<div class="sxc">
+<label class="swr" for="sN"><span class="grow"><b>Bildirimler</b><small>Yeni mesaj ve duyurular</small></span><input type="checkbox" id="sN" class="tgl"></label>
+<label class="swr" for="sS"><span class="grow"><b>Bildirim sesi</b></span><input type="checkbox" id="sS" class="tgl"></label>
+<label class="swr" for="sV"><span class="grow"><b>Titreşim</b></span><input type="checkbox" id="sV" class="tgl"></label>
+<div class="swr"><span class="grow"><b>Deneme</b><small>Bildirimlerin çalıştığını kontrol et</small></span><button class="btn sm" id="sTest">Dene</button></div></div>
+<div class="sxs">Bağlantı</div>
+<div class="sxc"><div class="swr"><span id="sConn" class="grow" style="font-size:.88rem">…</span><button class="btn sm ghost" id="sRetry" style="display:none">Yeniden dene</button></div><div class="swr"><span id="sPush" class="grow" style="font-size:.85rem"></span></div></div>
+<div class="err" id="sErr" style="margin-top:8px"></div>
+<div class="sxs">Uygulama</div>
+<div class="sxc"><div class="swr"><span class="grow"><b>Sürüm</b><small id="uVer"></small></span></div><div class="swr"><span class="grow"><b>Güncelleme</b><small id="uStat">Kontrol edilmedi</small></span><button class="btn sm" id="uGo" data-m="chk">Kontrol et</button></div></div>
+<div class="sxf"><button class="btn sm ghost" id="sOut">Çıkış yap</button></div>
+<p class="sxn">Uygulama kapalıyken bildirim için yönetimden bildirim anahtarı yüklenmiş olmalı.</p>
 </div></div>
 <div class="modal" id="panel"><div class="box"><h3>👑 Yönetim</h3>
 <div class="tabs"><button class="on" data-t="t1">Genel</button><button data-t="t2">Fotoğraflar</button><button data-t="t4">Şarkılar</button><button data-t="t3">Fal</button><button data-t="t6">Kullanıcılar</button><button data-t="t7">🔔 Bildirim</button></div>

@@ -13,6 +13,11 @@
 3. Depoda **Actions** sekmesi → **APK Derle** çalışır (~5-8 dk). Bitince çalıştırmanın altındaki **Prensesimm-APK** dosyasını indir, zip'ten `app-debug.apk` çıkar.
 4. APK'yı telefona at, "bilinmeyen kaynaklardan kur" izni ver, kur. İki telefona da kur.
 
+## Güncelleme (GitHub üzerinden)
+- Depoya her yükleme (push) APK'yı otomatik derler ve **Releases** bölümüne `v1.N` olarak yayınlar.
+- Uygulama açılışta yeni sürümü kontrol eder; ⚙️ Ayarlar → **Uygulama → Güncelleme** ile de elle bakılır. **İndir ve kur** APK'yı indirir, açıp kurman yeterli (veriler Firebase'de, kaybolmaz).
+- `debug.keystore` dosyası depoda kalmalı: aynı imza sayesinde yeni APK eskisinin üstüne kurulur. (Bu sürümden önce kurulu eski APK'yı **bir kez** silip yenisini kur.)
+
 ## Şarkı / fotoğraf eklemek (artık uygulamadan)
 `ecy2525` ile girince alttaki ♛ butonu → **Yönetim**:
 - **Şarkılar** sekmesi: ses dosyası seç (en fazla 10 MB) veya mp3 linki yapıştır. APK'yı yeniden derlemek gerekmez, iki telefona da anında düşer. Şarkı adını listeden değiştirebilir, 🗑 ile silebilirsin.

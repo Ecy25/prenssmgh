@@ -1,0 +1,375 @@
+From 7c23331b32d5965b5a2c52f6904d9dfd10364644 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 05:45:05 +0000
+Subject: [PATCH] =?UTF-8?q?A=C3=A7=C4=B1l=C4=B1=C5=9F=20=C5=9Fark=C4=B1s?=
+ =?UTF-8?q?=C4=B1=20s=C4=B1ral=C4=B1,=20GitHub=20Releases=20ile=20g=C3=BCn?=
+ =?UTF-8?q?celleme,=20performans,=20=C3=BCst=20simge=20se=C3=A7imi,=20yeni?=
+ =?UTF-8?q?=20ayarlar=20aray=C3=BCz=C3=BC?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .github/workflows/android.yml |  16 ++++++++-
+ README.md                     |   5 +++
+ debug.keystore                | Bin 0 -> 2666 bytes
+ package.json                  |   3 +-
+ src__main.js                  |  51 +++++++++++++++++++++-----
+ www__index.html               |  65 ++++++++++++++++++++++++++++------
+ 6 files changed, 119 insertions(+), 21 deletions(-)
+ create mode 100644 debug.keystore
+
+diff --git a/.github/workflows/android.yml b/.github/workflows/android.yml
+index e63e4c7..0830c76 100644
+--- a/.github/workflows/android.yml
++++ b/.github/workflows/android.yml
+@@ -3,6 +3,8 @@ on:
+   push:
+     branches: [main]
+   workflow_dispatch:
++permissions:
++  contents: write
+ jobs:
+   build:
+     runs-on: ubuntu-latest
+@@ -26,13 +28,18 @@ jobs:
+       - name: Firebase ayarı
+         run: npm run config
+       - name: Paketle
+-        run: npm run bundle
++        run: BUILD=${{ github.run_number }} npm run bundle
+       - name: Android projesi
+         run: |
+           npx cap add android
+           cp google-services.json android/app/google-services.json
+           sed -i 's#</manifest>#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.VIBRATE"/></manifest>#' android/app/src/main/AndroidManifest.xml
+           npx cap sync android
++          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
++      - name: Sabit imza anahtarı (güncellemeler üstüne kurulabilsin)
++        run: |
++          mkdir -p ~/.android
++          cp debug.keystore ~/.android/debug.keystore
+       - name: APK derle
+         run: |
+           cd android
+@@ -42,3 +49,10 @@ jobs:
+         with:
+           name: Prensesimm-APK
+           path: android/app/build/outputs/apk/debug/app-debug.apk
++      - name: Güncelleme yayınla (GitHub Release)
++        uses: softprops/action-gh-release@v2
++        with:
++          tag_name: v1.${{ github.run_number }}
++          name: Prensesimm 1.${{ github.run_number }}
++          make_latest: true
++          files: android/app/build/outputs/apk/debug/app-debug.apk
+diff --git a/README.md b/README.md
+index b34277f..57b6706 100644
+--- a/README.md
++++ b/README.md
+@@ -13,6 +13,11 @@
+ 3. Depoda **Actions** sekmesi → **APK Derle** çalışır (~5-8 dk). Bitince çalıştırmanın altındaki **Prensesimm-APK** dosyasını indir, zip'ten `app-debug.apk` çıkar.
+ 4. APK'yı telefona at, "bilinmeyen kaynaklardan kur" izni ver, kur. İki telefona da kur.
+ 
++## Güncelleme (GitHub üzerinden)
++- Depoya her yükleme (push) APK'yı otomatik derler ve **Releases** bölümüne `v1.N` olarak yayınlar.
++- Uygulama açılışta yeni sürümü kontrol eder; ⚙️ Ayarlar → **Uygulama → Güncelleme** ile de elle bakılır. **İndir ve kur** APK'yı indirir, açıp kurman yeterli (veriler Firebase'de, kaybolmaz).
++- `debug.keystore` dosyası depoda kalmalı: aynı imza sayesinde yeni APK eskisinin üstüne kurulur. (Bu sürümden önce kurulu eski APK'yı **bir kez** silip yenisini kur.)
++
+ ## Şarkı / fotoğraf eklemek (artık uygulamadan)
+ `ecy2525` ile girince alttaki ♛ butonu → **Yönetim**:
+ - **Şarkılar** sekmesi: ses dosyası seç (en fazla 10 MB) veya mp3 linki yapıştır. APK'yı yeniden derlemek gerekmez, iki telefona da anında düşer. Şarkı adını listeden değiştirebilir, 🗑 ile silebilirsin.
+diff --git a/debug.keystore b/debug.keystore
+new file mode 100644
+index 0000000000000000000000000000000000000000..38563a2a169807cd4f3774b4b98468163f023b83
+GIT binary patch
+literal 2666
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/package.json b/package.json
+index 86b0ec0..762a9f6 100644
+--- a/package.json
++++ b/package.json
+@@ -4,12 +4,13 @@
+   "private": true,
+   "scripts": {
+     "config": "node scripts/make-config.js",
+-    "bundle": "esbuild src/main.js --bundle --minify --format=iife --outfile=www/app.js",
++    "bundle": "esbuild src/main.js --bundle --minify --format=iife --define:__BUILD__=${BUILD:-0} --outfile=www/app.js",
+     "capacitor:sync:after": "node scripts/android-setup.js"
+   },
+   "dependencies": {
+     "@capacitor/android": "^6.2.0",
+     "@capacitor/app": "^6.0.0",
++    "@capacitor/browser": "^6.0.0",
+     "@capacitor/cli": "^6.2.0",
+     "@capacitor/core": "^6.2.0",
+     "@capacitor/local-notifications": "^6.1.0",
+diff --git a/src__main.js b/src__main.js
+index 9d20d1f..9e2737c 100644
+--- a/src__main.js
++++ b/src__main.js
+@@ -2,6 +2,7 @@ import {Capacitor,CapacitorHttp} from "@capacitor/core";
+ import {App} from "@capacitor/app";
+ import {PushNotifications} from "@capacitor/push-notifications";
+ import {LocalNotifications} from "@capacitor/local-notifications";
++import {Browser} from "@capacitor/browser";
+ import {initializeApp,getApps,getApp} from "firebase/app";
+ import {getAuth,signInAnonymously} from "firebase/auth";
+ import {getFirestore,initializeFirestore,persistentLocalCache,persistentSingleTabManager,enableNetwork,collection,doc,setDoc,addDoc,deleteDoc,updateDoc,deleteField,getDoc,getDocs,onSnapshot,query,orderBy,limit} from "firebase/firestore";
+@@ -9,6 +10,7 @@ import FB from "./fbconfig.js";
+ 
+ const $=s=>document.querySelector(s);
+ const NATIVE=Capacitor.isNativePlatform();
++const BUILD=typeof __BUILD__!=="undefined"?Number(__BUILD__)||0:0;
+ let CFG,S,R=[],M=[],A=[],P={},ST={},UP=[],unread=0,me="",meName="",active=true,db=null,fbReady=false,fbBusy=false,fbErr="",synced=false,dmOn=false,firstM=true,firstA=true,profOnce=false,D=null;
+ const IM=()=>CFG.photos.concat(R);
+ const nu=t=>String(t).toLocaleLowerCase("tr").replace(/[ıİ]/g,"i").replace(/ş/g,"s").replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ö/g,"o").replace(/ç/g,"c").replace(/[^a-z0-9]/g,"");
+@@ -65,7 +67,7 @@ function renderGal(){const L=IM(),sig=L.map(m=>(m.id||m.src.slice(-24))+"|"+(m.c
+   const sh=document.createElement("div");sh.className="sh";
+   const t=document.createElement("b");t.textContent=im.cap||"";const d=document.createElement("small");d.textContent=im.date?fdate(im.date):"";
+   c.append(p,sh,t,d);c.onclick=()=>openLb(i);g.appendChild(c)});
+- $("#galE").textContent=L.length?"":"Henüz fotoğraf yok… yakında burası anılarla dolacak 💗";reveal()}
++ $("#galE").textContent=L.length?"":"Henüz fotoğraf yok… yakında burası anılarla dolacak 💗";reveal();applyIcon()}
+ function renderTop(){$("#name").textContent=S.name;$("#msg").textContent=S.msg;
+  const ns=JSON.stringify(S.notes||[]);if(ns!==nSig){nSig=ns;const n=$("#notes");n.innerHTML="";(S.notes||[]).forEach(t=>{const d=document.createElement("div");d.className="note rv";d.textContent=t;n.appendChild(d)});reveal()}
+  tick()}
+@@ -76,10 +78,10 @@ function tick(){const c=$("#cnt"),l=$("#cntl");if(!S||!S.start){if(cv.length){c.
+  [Math.floor(ms/864e5),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60,Math.floor(ms/1e3)%60].forEach((v,i)=>{if(cv[i].textContent!=v)cv[i].textContent=v})}
+ setInterval(()=>{if(active&&!document.hidden)tick()},1000);
+ let hc=0;
+-function heart(force){if(!force&&(!active||document.hidden||hc>=10||document.body.classList.contains("ov")))return;hc++;
++function heart(force){if(!force&&(!active||document.hidden||hc>=6||document.body.classList.contains("ov")))return;hc++;
+  const e=document.createElement("div");e.className="h";e.textContent=["💖","💗","💕","🌸","✨"][Math.random()*5|0];e.style.left=Math.random()*100+"%";e.style.fontSize=12+Math.random()*22+"px";e.style.animationDuration=7+Math.random()*7+"s";
+  $("#hearts").appendChild(e);e.addEventListener("animationend",()=>{e.remove();hc--})}
+-setInterval(heart,1100);
++setInterval(heart,1800);
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.12});
+ function reveal(){document.querySelectorAll(".rv:not(.in)").forEach(e=>io.observe(e))}
+ document.addEventListener("pointerdown",e=>{const b=e.target.closest(".btn,.tabs button,#pl button,.send");if(!b)return;
+@@ -137,7 +139,7 @@ const RADS=()=>(CFG.radios||[]).map((r,i)=>({...r,id:"r"+i,def:1})).concat(RD);
+ function setPP(on){$("#pPlay").textContent=on?"⏸":"▶";$("#pl").classList.toggle("pp",on)}
+ function setMeta(t,a){try{if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:a})}catch(e){}}
+ function setMode(m){mode=m;$("#pl").classList.toggle("live",m==="radio")}
+-async function load(i,play=true){const L=SG();if(!L.length)return;setMode("song");qi=(i+L.length)%L.length;const m=L[qi],my=++lt;curId=m.id;curRad=null;
++async function load(i,play=true){const L=SG();if(!L.length)return;setMode("song");qi=(i+L.length)%L.length;const m=L[qi],my=++lt;curId=m.id;curRad=null;try{localStorage.setItem("pr_last",m.id)}catch(e){}
+  $("#plT").textContent=m.t||"Şarkı "+(qi+1);const sub=(qi+1)+" / "+L.length+(m.k==="video"?" · video":"");$("#plS").textContent=sub;plist();rlist();
+  let src;try{if(!m.src&&!m.url&&!blobUrl.has(m.id))$("#plS").textContent="Yükleniyor… ⏳";src=await songSrc(m)}catch(e){if(my!==lt)return;$("#plS").textContent="Yüklenemedi (internet?)";setPP(false);return}
+  if(my!==lt)return;$("#plS").textContent=sub;med.classList.toggle("vid",m.k==="video");med.src=src;
+@@ -180,8 +182,13 @@ function setPtab(t){ptab=t;document.querySelectorAll("#ptab button").forEach(b=>
+ document.querySelectorAll("#ptab button").forEach(b=>b.onclick=()=>setPtab(b.dataset.p));
+ $("#rGo").onclick=()=>rbLoad($("#rQ").value.trim());$("#rQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#rGo").click()}};
+ $("#pRadio").onclick=()=>{if(!$("#pl").classList.contains("open"))$("#pOpen").click();setPtab("r")};
+-function startMedia(){if(started)return;started=true;$("#pl").style.display="block";med.volume=.7;plist();if(SG().length)load(0)}
+-function songsChanged(){const L=SG();if(started){const k=L.findIndex(x=>x.id===curId);if(k>=0)qi=k;plist();if(mode==="song"&&L.length)$("#plS").textContent=(qi+1)+" / "+L.length;else if(mode==="song"&&!L.length)med.pause()}else if(me)startMedia();if($("#panel").style.display==="flex")fillSongs()}
++let songsReady=false,startT=null;
++function pickStart(){const L=SG();if(!L.length)return 0;let last="";try{last=localStorage.getItem("pr_last")||""}catch(e){}
++ const k=L.findIndex(x=>x.id===last);return k<0?0:(k+1)%L.length}
++function startMedia(){if(started)return;
++ if(!songsReady){if(!startT)startT=setTimeout(()=>{songsReady=true;startMedia()},2500);return}
++ started=true;$("#pl").style.display="block";med.volume=.7;plist();if(SG().length)load(pickStart())}
++function songsChanged(){songsReady=true;const L=SG();if(started){const k=L.findIndex(x=>x.id===curId);if(k>=0)qi=k;plist();if(mode==="song"&&L.length)$("#plS").textContent=(qi+1)+" / "+L.length;else if(mode==="song"&&!L.length)med.pause()}else if(me)startMedia();if($("#panel").style.display==="flex")fillSongs()}
+ med.onplay=()=>setPP(true);med.onpause=()=>setPP(false);
+ med.onplaying=()=>{if(mode==="radio"&&curRad)$("#plS").textContent=liveSub(curRad)};
+ med.onwaiting=()=>{if(mode==="radio")$("#plS").textContent="⏳ Arabelleğe alınıyor…"};
+@@ -198,7 +205,9 @@ $("#pOpen").onclick=()=>{const o=$("#pl").classList.toggle("open");$("#pOpen").t
+ $("#pShuf").onclick=e=>{shuf=!shuf;e.currentTarget.classList.toggle("on",shuf)};$("#pRep").onclick=e=>{rep=!rep;e.currentTarget.classList.toggle("on",rep)};
+ try{if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("nexttrack",()=>next(1));navigator.mediaSession.setActionHandler("previoustrack",()=>next(-1))}}catch(e){}
+ /* arka plan resimleri */
+-function bgFlash(){const L=IM();if(!me||!L.length||document.hidden||document.body.classList.contains("ov"))return;const el=$("#bgi");el.style.backgroundImage='url("'+L[Math.random()*L.length|0].src+'")';el.classList.add("on");setTimeout(()=>el.classList.remove("on"),5500)}
++function bgFlash(){const L=IM();if(!me||!L.length||document.hidden||document.body.classList.contains("ov"))return;const u=L[Math.random()*L.length|0].src,i=new Image();i.decoding="async";i.src=u;
++ const go=()=>{if(document.hidden)return;const el=$("#bgi");el.style.backgroundImage='url("'+u+'")';el.classList.add("on");setTimeout(()=>el.classList.remove("on"),5500)};
++ (i.decode?i.decode():Promise.reject()).then(go,go)}
+ setTimeout(bgFlash,7000);setInterval(bgFlash,24000);
+ 
+ /* ---------- bildirim ---------- */
+@@ -345,7 +354,7 @@ function setSync(){$("#sN").checked=!!pref.n;$("#sS").checked=!!pref.s;$("#sV").
+ function connSync(){const c=$("#sConn");c.textContent=fbReady?"✅ Sunucuya bağlı":"❌ "+fbMsg();$("#sRetry").style.display=fbReady?"none":"inline-block";
+  const p=$("#sPush");if(p)p.textContent=!NATIVE?"📲 Kapalıyken bildirim yalnızca telefondaki uygulamada çalışır.":!SA?"📲 Kapalıyken bildirim: kurulmadı (Yönetim → Bildirim)":!pushTok?"📲 Kapalıyken bildirim: telefon kaydı bekleniyor… (bildirim iznini aç)":"📲 Kapalıyken bildirim: açık ✅"+(pushErr?" · son hata: "+pushErr:"")}
+ $("#sRetry").onclick=()=>{fbErr="";$("#sConn").textContent="⏳ Bağlanıyor…";initFb()};
+-$("#setB").onclick=()=>{hdr();setSync();$("#sErr").textContent="";show("#set")};$("#sClose").onclick=()=>hide("#set");
++$("#setB").onclick=()=>{hdr();setSync();fillIcons();updUi();$("#sErr").textContent="";show("#set")};$("#sClose").onclick=()=>hide("#set");
+ $("#sS").onchange=e=>{pref.s=e.target.checked?1:0;savePref()};$("#sV").onchange=e=>{pref.v=e.target.checked?1:0;savePref()};
+ $("#sN").onchange=async e=>{pref.n=e.target.checked?1:0;savePref();if(pref.n){await askPerm();saveTok()}else if(db&&me)deleteDoc(doc(db,"tokens",me)).catch(()=>{});connSync()};
+ $("#sOut").onclick=()=>{if(!confirm("Çıkış yapılsın mı?"))return;try{localStorage.removeItem("pr_u")}catch(e){}location.reload()};
+@@ -404,6 +413,30 @@ $("#kDel").onclick=async()=>{if(!confirm("Bildirim anahtarı kaldırılsın mı?
+ $("#kTest").onclick=async()=>{const pe=$("#kP");pe.textContent="⏳ 5 saniye içinde uygulamayı kapat veya ana ekrana dön…";
+  setTimeout(async()=>{const n=await sendPush("🔔 Deneme","Uygulama kapalıyken bildirim çalışıyor 💖",true);pe.textContent=n?"✅ "+n+" telefona gönderildi.":"⚠ Gönderilemedi: "+(pushErr||"kayıtlı telefon yok (iki telefonda da uygulamayı açıp bildirime izin verin)")},5000)};
+ 
++/* ---------- üst simge (fotoğraflardan biri) ---------- */
++const icKey=()=>{try{return localStorage.getItem("pr_ic")||""}catch(e){return ""}};
++function applyIcon(){const k=icKey(),m=k&&IM().find(x=>(x.id||x.src)===k),src=m&&(m.th||m.src);
++ document.querySelectorAll("img.logo.pic").forEach(i=>{if(src&&i.getAttribute("src")!==src)i.src=src});
++ document.body.classList.toggle("hasic",!!src)}
++function fillIcons(){const b=$("#icL");if(!b)return;b.innerHTML="";const cur=icKey();
++ const mk=(key,el)=>{const x=document.createElement("button");x.type="button";x.className="icb"+(cur===key?" on":"");x.appendChild(el);
++  x.onclick=()=>{try{key?localStorage.setItem("pr_ic",key):localStorage.removeItem("pr_ic")}catch(e){}applyIcon();fillIcons()};b.appendChild(x)};
++ const d=document.createElement("span");d.textContent="👑";mk("",d);
++ IM().forEach(m=>{const i=new Image();i.decoding="async";i.loading="lazy";i.alt="";i.src=m.th||m.src;mk(m.id||m.src,i)})}
++document.querySelectorAll("svg.logo").forEach(sv=>{const i=new Image();i.className="logo pic";i.alt="";sv.after(i)});
++/* ---------- güncelleme (GitHub Releases) ---------- */
++const REPO="Ecy25/prenssmgh";let UPD=null;
++function updUi(msg){const st=$("#uStat"),bt=$("#uGo"),v=$("#uVer");if(!st)return;if(v)v.textContent=BUILD?"Sürüm 1."+BUILD:"Geliştirme sürümü";
++ st.textContent=msg||(UPD?"Yeni sürüm hazır: "+UPD.tag:"Uygulama güncel");bt.textContent=UPD?"İndir ve kur":"Kontrol et";bt.dataset.m=UPD?"dl":"chk"}
++async function checkUpdate(silent){if(!silent)updUi("Kontrol ediliyor…");
++ try{const r=await withTO(http("GET","https://api.github.com/repos/"+REPO+"/releases/latest",{Accept:"application/vnd.github+json"}),10000);
++  const n=parseInt(String(r.tag_name||"").split(".").pop(),10)||0,a=(r.assets||[]).find(x=>/\.apk$/i.test(x.name));
++  UPD=n>BUILD&&a?{n,tag:r.tag_name,url:a.browser_download_url}:null;
++  if(UPD&&silent)toast("🚀 Yeni sürüm var",r.tag_name+" · Ayarlar → Güncelleme");
++  updUi()}
++ catch(e){UPD=null;if(!silent)updUi(e&&e.status===404?"Henüz yayınlanmış sürüm yok":"Kontrol edilemedi (internet?)")}}
++$("#uGo").onclick=async()=>{if($("#uGo").dataset.m==="dl"&&UPD){try{await Browser.open({url:UPD.url})}catch(e){window.open(UPD.url,"_system")}}else checkUpdate(false)};
++
+ /* ---------- geri tuşu (Android) ---------- */
+ function back(){
+  if($("#dmMenu").classList.contains("on")){closeMenu();return true}
+@@ -422,7 +455,7 @@ function login(){const u=nu($("#un").value);if(!u){$("#gerr").textContent="Kulla
+  me=u;meName=$("#un").value.trim();try{localStorage.setItem("pr_u",meName)}catch(e){}
+  $("#gate").style.cssText="opacity:0;transition:opacity .6s;pointer-events:none";setTimeout(()=>$("#gate").style.display="none",650);
+  $("#adm").style.display=isAdm()?"":"none";$("#dmB").style.display="flex";$("#setB").style.display="flex";
+- askPerm();startMedia();dmStart()}
++ askPerm();startMedia();dmStart();setTimeout(()=>checkUpdate(true),6000)}
+ $("#enter").onclick=login;$("#un").onkeydown=e=>{if(e.key==="Enter")login()};
+ 
+ /* ---------- başlat ---------- */
+diff --git a/www__index.html b/www__index.html
+index d540185..b654d50 100644
+--- a/www__index.html
++++ b/www__index.html
+@@ -256,6 +256,40 @@ input:focus,textarea:focus{outline:0;border-color:var(--pink);box-shadow:0 0 0 4
+ .lv{width:8px;height:8px;border-radius:50%;background:#ff3b5c;flex:none;animation:lvp 1.2s infinite;font-style:normal}
+ #pl .dk button{width:34px;height:34px}#pl .dk button.main{width:40px;height:40px}
+ .steps{padding-left:20px;line-height:1.6;font-size:.9rem}
++/* ===== PROFESYONEL ARAYÜZ ===== */
++body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Quicksand",sans-serif;-webkit-font-smoothing:antialiased}
++:root{--line:rgba(var(--rs),.14)}
++.btn{border-radius:12px;padding:12px 24px;font-weight:600;letter-spacing:.01em;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 16px rgba(var(--rs),.25)}
++.btn:hover{transform:none;filter:brightness(1.06)}.btn:active{transform:scale(.97)}
++.btn.sm{padding:8px 14px;font-size:.85rem;border-radius:10px}.btn.ghost{border:1.5px solid rgba(var(--rs),.45);box-shadow:none}
++.card{border-radius:16px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(var(--rs),.1)}
++.box{border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,.35)}
++.fab{box-shadow:0 2px 4px rgba(0,0,0,.15),0 10px 24px rgba(var(--rs),.35)}.fab svg{display:block}
++#pl{border-radius:18px;border:1px solid var(--line);box-shadow:0 2px 4px rgba(0,0,0,.08),0 12px 32px rgba(var(--rs),.22)}
++#toast{border-radius:14px;border:1px solid var(--line)}
++img.logo.pic{display:none;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 18px rgba(var(--rs),.35)}
++body.hasic svg.logo{display:none}body.hasic img.logo.pic{display:block}.hero img.logo.pic{margin:0 auto 6px}
++#set{align-items:flex-end;padding:0}
++#set .box.sx{max-width:520px;border-radius:24px 24px 0 0;padding:0 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;animation:sheet .28s ease-out}
++@keyframes sheet{from{transform:translateY(40px);opacity:0}}
++.sxh{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:16px 0 10px;background:var(--bg1)}
++.sxh h3{margin:0;font-size:1.25rem;color:var(--ink)}
++.sxx{width:34px;height:34px;border-radius:50%;border:0;background:rgba(var(--rs),.12);color:var(--ink);font-size:.95rem}
++.sxs{margin:18px 4px 8px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
++.sxc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:2px 14px}
++.sx .swr{border-bottom:1px solid var(--line);padding:12px 0;min-height:48px}
++.sx .thm{border-bottom:1px solid var(--line);padding:14px 0}
++.sxc>:last-child{border-bottom:0}
++.sx .grow{flex:1;min-width:0}.sx .grow b,.sx .thm>b{display:block;font-size:.95rem;font-weight:600}
++.sx small{display:block;font-size:.78rem;opacity:.65;font-weight:400;margin-top:2px}
++.sx input.tgl{-webkit-appearance:none;appearance:none;width:46px;height:28px;border-radius:999px;background:rgba(120,120,120,.35);position:relative;transform:none;margin:0;flex:none;transition:background .2s}
++.sx input.tgl:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
++.sx input.tgl:checked{background:var(--rose)}.sx input.tgl:checked:before{transform:translateX(18px)}
++#icL{display:flex;gap:10px;overflow-x:auto;padding:10px 4px 6px;scrollbar-width:none}#icL::-webkit-scrollbar{display:none}
++.icb{flex:none;width:52px;height:52px;border-radius:50%;border:2px solid transparent;padding:0;background:rgba(var(--rs),.12);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:1.4rem}
++.icb img{width:100%;height:100%;object-fit:cover;display:block}
++.icb.on{border-color:var(--rose);box-shadow:0 0 0 2px var(--bg1),0 0 0 4px var(--rose)}
++.sxf{margin:18px 0 6px;display:flex;justify-content:center}.sxn{font-size:.75rem;opacity:.6;text-align:center;margin:8px 8px 4px}
+ </style></head>
+ <body>
+ <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--pink)"/><stop offset=".55" style="stop-color:var(--rose)"/><stop offset="1" style="stop-color:var(--gold)"/></linearGradient></defs><symbol id="lg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="url(#lgg)" stroke-width="3"/><path d="M15 31l-3-13 11 8 9-11 9 11 11-8-3 13z" fill="url(#lgg)"/><path d="M32 55C22 48 18 43 18 39a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 4-4 9-14 16z" fill="url(#lgg)"/></symbol></svg>
+@@ -272,19 +306,30 @@ input:focus,textarea:focus{outline:0;border-color:var(--pink);box-shadow:0 0 0 4
+ <footer><div class="script" style="font-size:1.8rem">Sonsuza kadar seninle 💞</div><button id="adm" title="Yönetim" style="display:none">♛</button></footer>
+ </main>
+ <div id="lb"><button class="lbx" id="lbx">✕</button><button class="lbp" id="lbp">▶ Slayt</button><div class="st"><button class="nav l" id="lbL">‹</button><img alt=""><button class="nav r" id="lbR">›</button></div><div class="cp" id="lbc"></div><div class="ct" id="lbn"></div></div>
+-<button class="fab" id="setB" aria-label="Ayarlar">⚙️</button><button class="fab" id="dmB" aria-label="Mesajlar">💌<span id="dmBd"></span></button><div id="toast"></div>
++<button class="fab" id="setB" aria-label="Ayarlar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><button class="fab" id="dmB" aria-label="Mesajlar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="dmBd"></span></button><div id="toast"></div>
+ <div id="dm"><div class="hd"><button id="dmX" aria-label="Geri">‹</button><span id="dmAv"></span><div><b id="dmTt">Mesajlar</b><small><i class="dot" id="dmDot"></i><span id="dmSt">anlık mesajlaşma</span></small></div></div><div id="dmNote"></div><div id="dmMsgs"></div><div id="dmEmo"></div>
+ <div class="in"><button class="ib" id="dmE" aria-label="Emoji">😊</button><label class="ib" for="dmImg" aria-label="Fotoğraf gönder">📷</label><input type="file" id="dmImg" accept="image/*" hidden><textarea id="dmI" rows="1" placeholder="Mesaj yaz…" maxlength="2000" enterkeyhint="send"></textarea><button class="send" id="dmAnn" title="Duyuru gönder" style="display:none;background:linear-gradient(135deg,#f5b942,#e08a00)">📣</button><button class="send" id="dmS" aria-label="Gönder">➤</button></div>
+ <div id="dmMenu"><div class="sheet"><div class="rxr"></div><button data-a="copy">📋 Kopyala</button><button data-a="del">🗑 Sil</button><button data-a="x" onclick="this.closest('#dmMenu').classList.remove('on')">Vazgeç</button></div></div></div>
+-<div class="modal" id="set"><div class="box"><h3>⚙️ Ayarlar</h3>
+-<div class="swr"><div id="myAv"></div><label class="btn sm ghost" for="fPic" style="margin:0;cursor:pointer">📷 Profil fotoğrafı</label><input type="file" id="fPic" accept="image/*" style="display:none"></div>
+-<div class="thm"><b>🎨 Tema</b><div id="thP"></div><div id="thM"><button data-m="auto">📱 Otomatik</button><button data-m="light">☀️ Açık</button><button data-m="dark">🌙 Koyu</button></div></div>
+-<div class="swr"><label for="sN">🔔 Bildirimler</label><input type="checkbox" id="sN"></div>
+-<div class="swr"><label for="sS">🔊 Bildirim sesi</label><input type="checkbox" id="sS"></div>
+-<div class="swr"><label for="sV">📳 Titreşim</label><input type="checkbox" id="sV"></div>
+-<div class="swr"><span id="sConn" style="font-size:.85rem">…</span><button class="btn sm ghost" id="sRetry" style="display:none">Yeniden dene</button></div><div class="swr"><span id="sPush" style="font-size:.85rem"></span></div><div class="err" id="sErr" style="margin-top:8px"></div>
+-<div class="row"><button class="btn sm" id="sTest">Bildirimi dene 🔔</button><button class="btn sm ghost" id="sClose">Kapat</button><button class="btn sm ghost" id="sOut">Çıkış</button></div>
+-<p style="font-size:.8rem;opacity:.75">Yeni mesaj veya duyuru gelince uyarılırsın. Yönetimden bildirim anahtarı yüklendiyse uygulama tamamen kapalıyken de bildirim gelir.</p>
++<div class="modal" id="set"><div class="box sx">
++<div class="sxh"><h3>Ayarlar</h3><button class="sxx" id="sClose" aria-label="Kapat">✕</button></div>
++<div class="sxs">Profil</div>
++<div class="sxc"><div class="swr"><div id="myAv"></div><span class="grow"><b>Profil fotoğrafı</b><small>Mesajlarda görünür</small></span><label class="btn sm ghost" for="fPic" style="margin:0">Değiştir</label><input type="file" id="fPic" accept="image/*" style="display:none"></div></div>
++<div class="sxs">Görünüm</div>
++<div class="sxc"><div class="thm"><b>Renk teması</b><div id="thP"></div><div id="thM"><button data-m="auto">Otomatik</button><button data-m="light">Açık</button><button data-m="dark">Koyu</button></div></div>
++<div class="thm"><b>Üst simge</b><small>Giriş ve ana sayfadaki simge; fotoğraflarından birini seç</small><div id="icL"></div></div></div>
++<div class="sxs">Bildirimler</div>
++<div class="sxc">
++<label class="swr" for="sN"><span class="grow"><b>Bildirimler</b><small>Yeni mesaj ve duyurular</small></span><input type="checkbox" id="sN" class="tgl"></label>
++<label class="swr" for="sS"><span class="grow"><b>Bildirim sesi</b></span><input type="checkbox" id="sS" class="tgl"></label>
++<label class="swr" for="sV"><span class="grow"><b>Titreşim</b></span><input type="checkbox" id="sV" class="tgl"></label>
++<div class="swr"><span class="grow"><b>Deneme</b><small>Bildirimlerin çalıştığını kontrol et</small></span><button class="btn sm" id="sTest">Dene</button></div></div>
++<div class="sxs">Bağlantı</div>
++<div class="sxc"><div class="swr"><span id="sConn" class="grow" style="font-size:.88rem">…</span><button class="btn sm ghost" id="sRetry" style="display:none">Yeniden dene</button></div><div class="swr"><span id="sPush" class="grow" style="font-size:.85rem"></span></div></div>
++<div class="err" id="sErr" style="margin-top:8px"></div>
++<div class="sxs">Uygulama</div>
++<div class="sxc"><div class="swr"><span class="grow"><b>Sürüm</b><small id="uVer"></small></span></div><div class="swr"><span class="grow"><b>Güncelleme</b><small id="uStat">Kontrol edilmedi</small></span><button class="btn sm" id="uGo" data-m="chk">Kontrol et</button></div></div>
++<div class="sxf"><button class="btn sm ghost" id="sOut">Çıkış yap</button></div>
++<p class="sxn">Uygulama kapalıyken bildirim için yönetimden bildirim anahtarı yüklenmiş olmalı.</p>
+ </div></div>
+ <div class="modal" id="panel"><div class="box"><h3>👑 Yönetim</h3>
+ <div class="tabs"><button class="on" data-t="t1">Genel</button><button data-t="t2">Fotoğraflar</button><button data-t="t4">Şarkılar</button><button data-t="t3">Fal</button><button data-t="t6">Kullanıcılar</button><button data-t="t7">🔔 Bildirim</button></div>
+-- 
+2.43.0
+
