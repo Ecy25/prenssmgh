@@ -285,11 +285,11 @@ function fillSongs(){const t=$("#sgl");t.innerHTML="";
   const g=document.createElement("small");g.textContent=(m.k==="video"?"🎬 ":"🎵 ")+(m.size?kb(m.size):"bağlantı");
   const b=document.createElement("button");b.textContent="🗑";b.onclick=async()=>{if(!confirm("Şarkı silinsin mi?"))return;try{await delSong(m)}catch(x){$("#sgP").textContent="Silinemedi: "+(x.code||"hata")}};d.append(i,g,b);t.appendChild(d)})}
 document.querySelectorAll(".tabs button[data-t]").forEach(b=>b.onclick=()=>{b.parentNode.querySelectorAll("button").forEach(x=>x.classList.remove("on"));document.querySelectorAll("#panel .tp").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#"+b.dataset.t).classList.add("on")});
-$("#fImg").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pe=$("#perr");if(!fbReady){pe.textContent=fbMsg()||"İnternet gerekli.";return}
+$("#fImg").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pe=$("#perr");pe.textContent=fs.length+" fotoğraf seçildi…";if(!fbReady){pe.textContent=fbMsg()||"İnternet gerekli.";return}
  let ok=0,bad=0;for(let k=0;k<fs.length;k++){pe.textContent="Fotoğraf yükleniyor… "+(k+1)+"/"+fs.length;const f=fs[k];
   try{const r=await shr(f,1000,{q:.74,th:1});await addDoc(collection(db,"photos"),{src:r.src,th:r.th,cap:"",date:new Date(f.lastModified||Date.now()).toISOString().slice(0,10),ts:Date.now()});ok++}catch(x){bad++}}
  pe.textContent=bad?(ok+" yüklendi, "+bad+" yüklenemedi (HEIC/bozuk dosya olabilir; JPG/PNG dene)."):"✅ "+ok+" fotoğraf eklendi"};
-$("#fSong").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pg=t=>$("#sgP").textContent=t;if(!fbReady)return pg(fbMsg()||"İnternet gerekli.");if(!navigator.onLine)return pg("İnternet yok.");
+$("#fSong").onchange=async e=>{const fs=[...e.target.files];e.target.value="";const pg=t=>$("#sgP").textContent=t;pg(fs.length+" dosya seçildi…");if(!fbReady)return pg(fbMsg()||"İnternet gerekli.");if(!navigator.onLine)return pg("İnternet yok.");
  let ok=0;for(const f of fs){try{await upSong(f,pg);ok++}catch(x){pg("⚠ "+(x.message||x.code||"Yüklenemedi"));return}}pg("✅ "+ok+" şarkı eklendi")};
 $("#sgAdd").onclick=async()=>{const u=$("#sgU").value.trim(),t=$("#sgT").value.trim()||"Şarkı";if(!/^https?:\/\//i.test(u))return $("#sgP").textContent="Geçerli bir http(s) bağlantısı yaz.";if(!fbReady)return $("#sgP").textContent=fbMsg();
  try{await setDoc(doc(db,"songs",uid()),{t:t.slice(0,80),k:/\.(mp4|webm)(\?|$)/i.test(u)?"video":"audio",url:u,ts:Date.now(),by:me});$("#sgU").value=$("#sgT").value="";$("#sgP").textContent="✅ Eklendi"}catch(x){$("#sgP").textContent="Eklenemedi: "+(x.code||"hata")}};
